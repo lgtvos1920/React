@@ -1,0 +1,9 @@
+{
+  "name": "migration-project",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "fixtures/*"
+  ]
+}

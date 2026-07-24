@@ -1,13 +1,24 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 const migrationApi = {
-  getProjects: () => ipcRenderer.invoke('migration:getProjects'),
-  runMigration: (projectId: string, simulateFailure: boolean) => ipcRenderer.invoke('migration:runMigration', projectId, simulateFailure),
-  getScanResults: () => ipcRenderer.invoke('migration:getScanResults'),
-  copyText: async (text: string) => {
-    if (typeof text !== 'string') throw new Error('Invalid input: text must be a string');
-    if (text.length > 50000) throw new Error('Invalid input: text is too long (max 50000 characters)');
-    return ipcRenderer.invoke('migration:copyText', text);
+  selectProject: () => ipcRenderer.invoke('migration:selectProject'),
+  scanProject: (operationId: string, projectId: string, simulateFailure: boolean) => 
+    ipcRenderer.invoke('migration:scanProject', operationId, projectId, simulateFailure),
+  convertProject: () => ipcRenderer.invoke('migration:convertProject'),
+  cancelOperation: (operationId: string) => ipcRenderer.invoke('migration:cancelOperation', operationId),
+  copyText: (text: string) => ipcRenderer.invoke('migration:copyText', text),
+  
+  onProgress: (callback: (data: { operationId: string, progress: number, message: string }) => void) => {
+    const listener = (_event: any, data: any) => {
+      // Light validation in renderer
+      if (data && typeof data.operationId === 'string' && typeof data.progress === 'number' && typeof data.message === 'string') {
+        callback(data)
+      }
+    }
+    ipcRenderer.on('scan:progress', listener)
+    return () => {
+      ipcRenderer.removeListener('scan:progress', listener)
+    }
   }
 }
 

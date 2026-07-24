@@ -1,21 +1,39 @@
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, Copy, Check } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, Copy, Check, FileCode2 } from 'lucide-react'
 import type { ProjectReport } from '@migration-project/contracts'
 
 export function Dashboard({ results, error, onReset }: { results: ProjectReport | null, error: string | null, onReset: () => void }) {
   const [copied, setCopied] = useState(false)
+  const [convertError, setConvertError] = useState<string | null>(null)
 
   const handleCopyLogs = async () => {
     if (!results || !results.logs) return
     const text = results.logs.join('\n')
     try {
       if (window.migration && window.migration.copyText) {
-        await window.migration.copyText(text)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
+        const res = await window.migration.copyText(text)
+        if (res.success) {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        } else {
+          console.error(res.error)
+        }
       }
     } catch (err) {
       console.error('Failed to copy text', err)
+    }
+  }
+
+  const handleConvert = async () => {
+    try {
+      if (window.migration) {
+        const res = await window.migration.convertProject()
+        if (!res.success) {
+          setConvertError(res.error || 'Conversion failed')
+        }
+      }
+    } catch (err: any) {
+      setConvertError(err.message)
     }
   }
 
@@ -64,15 +82,26 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
           </button>
           <h1 style={{ margin: 0 }}>Scan Results Dashboard</h1>
         </div>
-        <button 
-          className="btn-secondary" 
-          onClick={handleCopyLogs}
-          aria-live="polite"
-        >
-          {copied ? <Check size={16} className="text-success" /> : <Copy size={16} />} 
-          <span style={{ marginLeft: '4px' }}>{copied ? 'Copied!' : 'Copy Logs'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            className="btn-secondary" 
+            onClick={handleCopyLogs}
+            aria-live="polite"
+          >
+            {copied ? <Check size={16} className="text-success" /> : <Copy size={16} />} 
+            <span style={{ marginLeft: '4px' }}>{copied ? 'Copied!' : 'Copy Logs'}</span>
+          </button>
+          <button className="btn-primary" onClick={handleConvert} disabled={true} title="Converter not yet available">
+            <FileCode2 size={16} /> Convert Project
+          </button>
+        </div>
       </div>
+      
+      {convertError && (
+        <div style={{ backgroundColor: 'rgba(255,159,10,0.1)', color: 'var(--status-warning)', padding: '12px', borderRadius: '8px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <AlertTriangle size={18} /> {convertError}
+        </div>
+      )}
 
       <div className="stat-grid">
         <div className="card stat-card" tabIndex={0}>

@@ -5,10 +5,17 @@ export function ProjectPicker({ onStart }: { onStart: (id: string, simulateFailu
   const [projects, setProjects] = useState<{ id: string; name: string; path: string }[]>([])
   const [selected, setSelected] = useState<string>('')
   const [simulateFailure, setSimulateFailure] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (window.migration) {
-      window.migration.getProjects().then(setProjects).catch(console.error)
+      window.migration.selectProject().then(result => {
+        if (result.success && result.data) {
+          setProjects(result.data)
+        } else {
+          setErrorMsg(result.error || 'Failed to load projects')
+        }
+      }).catch(err => setErrorMsg(err.message))
     }
   }, [])
 
@@ -22,6 +29,8 @@ export function ProjectPicker({ onStart }: { onStart: (id: string, simulateFailu
           <h2>Select Project to Migrate</h2>
           <p>Choose an existing legacy codebase to scan and prepare for migration.</p>
         </div>
+        
+        {errorMsg && <div className="text-error mb-4 text-center">{errorMsg}</div>}
         
         <div className="input-group">
           <label className="input-label" htmlFor="project-select">Available Projects</label>

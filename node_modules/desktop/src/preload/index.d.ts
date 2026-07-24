@@ -1,10 +1,12 @@
-import type { ProjectReport } from '@migration-project/contracts'
+import type { ProjectReport, ConversionResult } from '@migration-project/contracts'
 
 export interface MigrationApi {
-  getProjects: () => Promise<{ id: string; name: string; path: string }[]>;
-  runMigration: (projectId: string, simulateFailure: boolean) => Promise<{ success: boolean; score?: number; error?: string }>;
-  getScanResults: () => Promise<ProjectReport>;
-  copyText: (text: string) => Promise<boolean>;
+  selectProject: () => Promise<{ success: boolean; data?: { id: string; name: string; path: string }[]; error?: string }>;
+  scanProject: (operationId: string, projectId: string, simulateFailure: boolean) => Promise<{ success: boolean; data?: ProjectReport; error?: string }>;
+  convertProject: () => Promise<{ success: boolean; data?: ConversionResult; error?: string }>;
+  cancelOperation: (operationId: string) => Promise<{ success: boolean; error?: string }>;
+  copyText: (text: string) => Promise<{ success: boolean; error?: string }>;
+  onProgress: (callback: (data: { operationId: string, progress: number, message: string }) => void) => () => void;
 }
 
 declare global {

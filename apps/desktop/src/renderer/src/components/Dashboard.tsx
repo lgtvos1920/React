@@ -73,6 +73,10 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
     )
   }
 
+  const files = results.files || []
+  const logs = results.logs || []
+  const score = results.score ?? 0
+
   return (
     <div className="flex flex-col" style={{ height: '100%' }}>
       <div className="flex items-center gap-4 mb-4" style={{ paddingBottom: '16px', borderBottom: '1px solid var(--border-color)', justifyContent: 'space-between' }}>
@@ -106,7 +110,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
       <div className="stat-grid">
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Readiness Score</div>
-          <div className="stat-value">{results.score}%</div>
+          <div className="stat-value">{score}%</div>
         </div>
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Total Files</div>
@@ -158,7 +162,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
             {(!results.logs || results.logs.length === 0) ? (
                <div style={{ color: 'var(--text-secondary)' }}>No logs available.</div>
             ) : (
-              results.logs.map((log, i) => (
+              logs.map((log, i) => (
                 <div key={i} className="console-line" style={{ color: log.includes('WARN') || log.includes('error') ? 'var(--status-warning)' : 'inherit' }}>
                   {log}
                 </div>

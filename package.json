@@ -5,5 +5,8 @@
     "apps/*",
     "packages/*",
     "fixtures/*"
-  ]
+  ],
+  "overrides": {
+    "@jridgewell/sourcemap-codec": "1.4.15"
+  }
 }

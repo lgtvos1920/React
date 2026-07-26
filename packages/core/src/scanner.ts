@@ -5,7 +5,7 @@ import { ProjectReport, CommandResult } from '@react-native-migration/contracts'
 const IGNORED_DIRS = ['node_modules', '.git', 'build', 'dist', 'out'];
 const BROWSER_APIS = ['window', 'document', 'localStorage', 'sessionStorage', 'navigator'];
 
-export function scanProject(projectDir: string): CommandResult<ProjectReport> {
+export function scanProject(projectDir: string, options?: { signal?: AbortSignal }): CommandResult<ProjectReport> {
   const result = {
     framework: 'unknown' as 'react' | 'unknown',
     language: 'mixed' as 'typescript' | 'javascript' | 'mixed',
@@ -23,6 +23,9 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
   let hasReact = false;
 
   function walk(dir: string) {
+    if (options?.signal?.aborted) {
+      throw new Error('Scan cancelled by operation signal');
+    }
     let entries;
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -31,6 +34,9 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
     }
 
     for (const entry of entries) {
+      if (options?.signal?.aborted) {
+        throw new Error('Scan cancelled by operation signal');
+      }
       const fullPath = path.join(dir, entry.name);
       
       if (entry.isSymbolicLink()) {

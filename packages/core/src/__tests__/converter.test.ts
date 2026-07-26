@@ -102,4 +102,24 @@ describe('Converter', () => {
     expect(outputCode).toContain('<img src="/local/path.png"'); // Did not convert
     expect(res.warnings!.some((w: any) => w.type === 'unsafe-image')).toBe(true);
   });
+
+  it('supports operation cancellation via AbortSignal', () => {
+    const ac = new AbortController();
+    ac.abort();
+    const res = convertProject(sourceDir, path.join(__dirname, 'test-cancel-out'), { signal: ac.signal });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Conversion cancelled by operation signal');
+  });
+
+  it('enforces generated-output containment without altering source directory', () => {
+    const containOut = path.join(__dirname, 'test-contain-out');
+    const res = convertProject(sourceDir, containOut);
+    expect(res.success).toBe(true);
+    expect(fs.existsSync(containOut)).toBe(true);
+    // Verify source files were untouched and zero output folders appeared inside sourceDir
+    const sourceChildren = fs.readdirSync(sourceDir);
+    expect(sourceChildren).not.toContain('test-contain-out');
+    expect(sourceChildren).not.toContain('build');
+    fs.rmSync(containOut, { recursive: true, force: true });
+  });
 });

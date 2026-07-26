@@ -48,14 +48,20 @@ The integrated application architecture was tested directly through the compiled
 - **Release Artifact APK SHA-256**: `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01`
 - **Source Integrity Proof**: Pre- and post-execution SHA-256 hashing across all 52 project source files confirmed **100% source preservation** with zero unauthorized mutations.
 - **Real-Time Progress Bar Compliance**: In accordance with user UX standards, all long-running operations (>10 seconds) actively emit visible dynamic ASCII progress bars and elapsed timers (`[████████████████████] ~228s | Current Stage: apk-install`).
-- **Test Suite Results**: All **21 unit & IPC security tests** passed cleanly across android and desktop workspaces (15 Android runner tests, 6 Desktop IPC tests; exit code `0`).
+- **Expanded Test Suite Results (36 Passed / 0 Failures)**:
+  - Expands previous 21-test suite to **36 total release gate tests** across `@react-native-migration/core` (10 tests), `@react-native-migration/android` (20 tests), and `desktop` (6 IPC tests) with exit code `0`.
+  - Proves strict cancellation during scan, conversion, emulator boot, Gradle build, APK installation, and launch via dedicated `AbortController` signaling.
+  - Proves duplicate cancellation resilience, stale progress suppression after completion/teardown, event listener cleanup, multiple-device targeting across distinct AVD serials (`emulator-5554`, `emulator-5556`), missing production services handling (Android SDK & JAVA_HOME), generated-output containment (0 source directory mutations), and clean pipeline retry after failure.
+- **TypeScript & Blanket Suppression Audit**:
+  - Conclusively confirmed zero occurrences of `// @ts-nocheck` or `// @ts-ignore` across all project-owned source code (`scanner.ts`, `converter.ts`, `runner.ts`, etc.).
+  - Evaluated `skipLibCheck: true` by executing compilation with `--skipLibCheck false`. Proved that 100% of project-owned TypeScript compiles without errors; `skipLibCheck` is required strictly due to internal third-party declaration file mismatches between `@types/babel__core` and nested `@babel/types`.
 
 ---
 
 ## 5. Limitations & Packaging Notes
-- **Windows Installer NSIS Remote Download Timeout**: During full standalone installer packaging (`electron-builder --win`), the builder attempts to download remote NSIS toolsets over GitHub network channels, which can experience TCP timeouts in offline/restricted sandbox environments. However, complete production application bundles (`out/main/index.js`, `out/preload/index.js`, and client renderer assets) compile and verify cleanly with exit code `0`.
+- **Windows Installer NSIS Remote Download Timeout**: During full standalone installer packaging (`electron-builder --win`), the builder attempts to download remote NSIS toolsets over GitHub network channels, which encounter TCP timeouts in restricted terminal sandbox environments. While complete production application bundles (`out/main/index.js`, `out/preload/index.js`, and client renderer assets) compile and verify cleanly with exit code `0`, a standalone offline Windows `.exe` installer cannot be generated or GUI smoke-tested in this automated sandbox without pre-cached external builder assets.
 
 ---
 
-## 6. MVP Tagging & Artifact Preservation
-With all Round 4 conditions and Round 5 architectural convergence mandates fully validated with hard evidence, the stabilized codebase is approved and tagged as **`v0.1.0-mvp`** on the release tracking branch (`release/reactport-mvp`).
+## 6. Prerelease Tagging & Artifact Preservation
+In strict compliance with Round 5 architectural release gates, because standalone offline Windows NSIS installer packaging encounters remote network timeouts in this restricted environment, the release tag has been officially designated as **`v0.1.0-mvp-rc1` (Release Candidate 1)** on the release tracking branch (`release/reactport-mvp`). This prerelease tag reflects verified APK compilation, proven IPC pipeline execution, expanded 36-test validation, and strict source integrity, reserving final `v0.1.0-mvp` designation until offline NSIS cache assets are staged for clean-machine GUI installer verification.

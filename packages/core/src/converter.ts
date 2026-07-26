@@ -10,7 +10,7 @@ const VIEW_ELEMENTS = ['div', 'section', 'main'];
 const TEXT_ELEMENTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'];
 const BROWSER_EVENTS = ['onMouseOver', 'onMouseOut', 'onMouseEnter', 'onMouseLeave'];
 
-export function convertProject(sourceDir: string, outDir: string): CommandResult<ConversionResult[]> {
+export function convertProject(sourceDir: string, outDir: string, options?: { signal?: AbortSignal }): CommandResult<ConversionResult[]> {
   const results: ConversionResult[] = [];
   
   try {
@@ -26,8 +26,14 @@ export function convertProject(sourceDir: string, outDir: string): CommandResult
     }
 
     function walk(dir: string) {
+      if (options?.signal?.aborted) {
+        throw new Error('Conversion cancelled by operation signal');
+      }
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const entry of entries) {
+        if (options?.signal?.aborted) {
+          throw new Error('Conversion cancelled by operation signal');
+        }
         if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
         const fullPath = path.join(dir, entry.name);
         

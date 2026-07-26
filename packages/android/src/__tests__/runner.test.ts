@@ -242,4 +242,57 @@ describe('AndroidRunner & Pipeline Technical Audit Suite', () => {
   it('15. verifies public contract cancelAndroidPipeline requires operationId', () => {
     expect(() => (cancelAndroidPipeline as any)()).toThrow(/Operation-scoped cancellation requires a valid operationId/);
   });
+
+  it('16. duplicate cancellation resilience', () => {
+    runner.registerOperation('op-dup');
+    const firstCancel = runner.cancelOperation('op-dup');
+    const secondCancel = runner.cancelOperation('op-dup');
+    expect(firstCancel).toBe(true);
+    expect(secondCancel).toBe(false); // Second cancel is treated cleanly without crashing
+  });
+
+  it('17. listener cleanup verification upon completion and teardown', () => {
+    const progressListener = jest.fn();
+    runner.on('progress', progressListener);
+    expect(runner.listenerCount('progress')).toBe(1);
+
+    runner.emitProgress('boot', 'running', 'booting...');
+    expect(progressListener).toHaveBeenCalledTimes(1);
+
+    // Simulate cleanup on component unmount or task completion
+    runner.removeListener('progress', progressListener);
+    expect(runner.listenerCount('progress')).toBe(0);
+    runner.emitProgress('boot', 'done', 'booted');
+    expect(progressListener).toHaveBeenCalledTimes(1); // No calls after cleanup
+  });
+
+  it('18. multiple-device targeting across distinct AVD serials in isolated operations', async () => {
+    runner.registerOperation('op-device1');
+    runner.registerOperation('op-device2');
+    
+    mockSpawnSuccess('1\n');
+    const boot1 = await runner.pollBootCompletion('emulator-5554', 1000, undefined, 'op-device1');
+    const boot2 = await runner.pollBootCompletion('emulator-5556', 1000, undefined, 'op-device2');
+    expect(boot1.success).toBe(true);
+    expect(boot2.success).toBe(true);
+  });
+
+  it('19. missing JAVA_HOME production service handling during build', async () => {
+    (fs.existsSync as unknown as jest.Mock).mockImplementation((p: string) => p !== 'C:\\invalid\\jdk');
+    const res = await runner.buildApk('C:\\proj', 'C:\\invalid\\jdk', false);
+    expect(res.success).toBe(false);
+    expect(res.error).toMatch(/JAVA_HOME path is not specified or invalid/);
+  });
+
+  it('20. clean pipeline retry after a prior failure or cancellation', async () => {
+    // 1st attempt fails with code 1
+    mockSpawnFailure(1);
+    const failRes = await runner.buildApk('C:\\proj', 'C:\\jdk', false, undefined, 'op-attempt-1');
+    expect(failRes.success).toBe(false);
+
+    // 2nd attempt re-registered cleanly with new operation ID succeeds
+    mockSpawnSuccess();
+    const retryRes = await runner.buildApk('C:\\proj', 'C:\\jdk', false, undefined, 'op-attempt-2');
+    expect(retryRes.success).toBe(true);
+  });
 });

@@ -294,6 +294,9 @@ export class AndroidRunner extends EventEmitter {
 
   public async buildApk(projectPath: string, javaHome: string, clean = false, signal?: AbortSignal, operationId?: string): Promise<CommandResult<string>> {
     try {
+      if (!javaHome || !fs.existsSync(javaHome)) {
+        return { success: false, error: 'JAVA_HOME path is not specified or invalid', operationId: operationId || 'build-apk' };
+      }
       if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
         return { success: false, error: 'Operation cancelled', operationId: operationId || 'build-apk' };
       }

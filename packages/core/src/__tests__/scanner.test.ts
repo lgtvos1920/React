@@ -32,4 +32,12 @@ describe('Scanner', () => {
     expect(res.data?.browserApisFound?.[0]?.api).toBe('window');
     expect(res.data?.transparentScore).toBe(85); // 100 - (1 * 5) - (1 * 10)
   });
+
+  it('supports operation cancellation via AbortSignal', () => {
+    const ac = new AbortController();
+    ac.abort();
+    const res = scanProject(testDir, { signal: ac.signal });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Scan cancelled by operation signal');
+  });
 });

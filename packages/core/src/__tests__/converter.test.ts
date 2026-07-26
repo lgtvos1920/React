@@ -71,7 +71,7 @@ describe('Converter', () => {
     expect(outputCode).toContain('<View');
     expect(outputCode).toContain('<Text');
     expect(outputCode).toContain('<Pressable onPress=');
-    expect(res.warnings.some((w: any) => w.type === 'css-class')).toBe(true);
+    expect(res.warnings!.some((w: any) => w.type === 'css-class')).toBe(true);
   });
 
   it('is idempotent on already converted files', () => {
@@ -83,7 +83,7 @@ describe('Converter', () => {
 
   it('warns about invalid nested text in buttons', () => {
     const res = convertFile(path.join(sourceDir, 'Comp3.jsx'), sourceDir, outDir);
-    expect(res.warnings.some((w: any) => w.type === 'nested-text')).toBe(true);
+    expect(res.warnings!.some((w: any) => w.type === 'nested-text')).toBe(true);
   });
 
   it('converts safe images and warns on browser APIs/events', () => {
@@ -92,14 +92,14 @@ describe('Converter', () => {
     expect(outputCode).toContain('<Image source={{');
     expect(outputCode).toContain('uri: "https://example.com/img.png"');
     
-    expect(res.warnings.some((w: any) => w.type === 'dom-api')).toBe(true);
-    expect(res.warnings.some((w: any) => w.type === 'browser-handler')).toBe(true);
+    expect(res.warnings!.some((w: any) => w.type === 'dom-api')).toBe(true);
+    expect(res.warnings!.some((w: any) => w.type === 'browser-handler')).toBe(true);
   });
 
   it('warns on unsafe images without converting', () => {
     const res = convertFile(path.join(sourceDir, 'Comp5.jsx'), sourceDir, outDir);
     const outputCode = fs.readFileSync(res.outputFile!, 'utf8');
     expect(outputCode).toContain('<img src="/local/path.png"'); // Did not convert
-    expect(res.warnings.some((w: any) => w.type === 'unsafe-image')).toBe(true);
+    expect(res.warnings!.some((w: any) => w.type === 'unsafe-image')).toBe(true);
   });
 });

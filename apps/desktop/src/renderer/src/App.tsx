@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { ProjectPicker } from './components/ProjectPicker'
 import { LoadingView } from './components/LoadingView'
 import { Dashboard } from './components/Dashboard'
-import type { ProjectReport } from '@migration-project/contracts'
+import type { ProjectReport } from '@react-native-migration/contracts'
 
 type ViewState = 'picker' | 'loading' | 'dashboard'
 

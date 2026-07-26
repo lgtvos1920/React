@@ -71,9 +71,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
   const rnImports = new Set<string>();
 
   traverse(ast, {
-    JSXOpeningElement(pathNode) {
+    JSXOpeningElement(pathNode: any) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode)) {
+      if (t.isJSXIdentifier(nameNode as any)) {
         const tagName = nameNode.name;
         
         if (VIEW_ELEMENTS.includes(tagName)) {
@@ -86,10 +86,10 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
           nameNode.name = 'Pressable';
           rnImports.add('Pressable');
         } else if (tagName === 'img') {
-          const srcAttr = pathNode.node.attributes.find(a => t.isJSXAttribute(a) && a.name.name === 'src');
+          const srcAttr = pathNode.node.attributes.find((a: any) => t.isJSXAttribute(a as any) && a.name.name === 'src');
           let safe = false;
-          if (srcAttr && t.isJSXAttribute(srcAttr)) {
-            if (t.isStringLiteral(srcAttr.value)) {
+          if (srcAttr && t.isJSXAttribute(srcAttr as any)) {
+            if (t.isStringLiteral(srcAttr.value as any)) {
               if (srcAttr.value.value.startsWith('http') || srcAttr.value.value.startsWith('data:')) {
                 safe = true;
                 srcAttr.name.name = 'source';
@@ -97,8 +97,8 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
                   t.objectProperty(t.identifier('uri'), srcAttr.value)
                 ]));
               }
-            } else if (t.isJSXExpressionContainer(srcAttr.value) && t.isCallExpression(srcAttr.value.expression)) {
-              if (t.isIdentifier(srcAttr.value.expression.callee, { name: 'require' })) {
+            } else if (t.isJSXExpressionContainer(srcAttr.value as any) && t.isCallExpression(srcAttr.value.expression as any)) {
+              if (t.isIdentifier(srcAttr.value.expression.callee as any, { name: 'require' })) {
                 safe = true;
                 srcAttr.name.name = 'source';
               }
@@ -114,8 +114,8 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
         }
       }
 
-      pathNode.node.attributes.forEach(attr => {
-        if (t.isJSXAttribute(attr)) {
+      pathNode.node.attributes.forEach((attr: any) => {
+        if (t.isJSXAttribute(attr as any)) {
           if (attr.name.name === 'className') {
             warnings.push({ type: 'css-class', message: 'CSS classes are not supported in React Native', line: pathNode.node.loc?.start.line });
           }
@@ -129,9 +129,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       });
     },
 
-    JSXClosingElement(pathNode) {
+    JSXClosingElement(pathNode: any) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode)) {
+      if (t.isJSXIdentifier(nameNode as any)) {
         const tagName = nameNode.name;
         if (VIEW_ELEMENTS.includes(tagName)) nameNode.name = 'View';
         else if (TEXT_ELEMENTS.includes(tagName)) nameNode.name = 'Text';
@@ -140,11 +140,11 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       }
     },
 
-    JSXElement(pathNode) {
+    JSXElement(pathNode: any) {
       const nameNode = pathNode.node.openingElement.name;
-      if (t.isJSXIdentifier(nameNode) && (nameNode.name === 'Pressable' || nameNode.name === 'button')) {
-        const hasInvalidText = pathNode.node.children.some(child => {
-          if (t.isJSXText(child) && child.value.trim().length > 0) return true;
+      if (t.isJSXIdentifier(nameNode as any) && (nameNode.name === 'Pressable' || nameNode.name === 'button')) {
+        const hasInvalidText = pathNode.node.children.some((child: any) => {
+          if (t.isJSXText(child as any) && child.value.trim().length > 0) return true;
           return false;
         });
         if (hasInvalidText) {
@@ -153,9 +153,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       }
     },
 
-    Identifier(pathNode) {
+    Identifier(pathNode: any) {
       if (['window', 'document', 'localStorage'].includes(pathNode.node.name)) {
-        if (!t.isMemberExpression(pathNode.parent) || pathNode.parent.property !== pathNode.node) {
+        if (!t.isMemberExpression(pathNode.parent as any) || pathNode.parent.property !== pathNode.node) {
            warnings.push({ type: 'dom-api', message: `Browser API ${pathNode.node.name} used`, line: pathNode.node.loc?.start.line });
         }
       }
@@ -169,7 +169,7 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
         if (pathNode.node.source.value === 'react-native') {
           existingRnImport = pathNode.node;
           pathNode.node.specifiers.forEach(spec => {
-            if (t.isImportSpecifier(spec) && t.isIdentifier(spec.imported)) {
+            if (spec.type === 'ImportSpecifier' && spec.imported.type === 'Identifier') {
               rnImports.add(spec.imported.name);
             }
           });

@@ -6,13 +6,13 @@ const IGNORED_DIRS = ['node_modules', '.git', 'build', 'dist', 'out'];
 const BROWSER_APIS = ['window', 'document', 'localStorage', 'sessionStorage', 'navigator'];
 
 export function scanProject(projectDir: string): CommandResult<ProjectReport> {
-  const result: ProjectReport = {
-    framework: 'unknown',
-    language: 'mixed',
+  const result = {
+    framework: 'unknown' as 'react' | 'unknown',
+    language: 'mixed' as 'typescript' | 'javascript' | 'mixed',
     totalFiles: 0,
-    ignorableDirectories: [],
-    malformedFiles: [],
-    browserApisFound: [],
+    ignorableDirectories: [] as string[],
+    malformedFiles: [] as string[],
+    browserApisFound: [] as { file: string; api: string }[],
     symlinkBoundariesCrossed: false,
     transparentScore: 100
   };

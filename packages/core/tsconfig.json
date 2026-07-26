@@ -4,6 +4,7 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "strict": true,
+    "skipLibCheck": true,
     "declaration": true,
     "esModuleInterop": true,
     "outDir": "dist"

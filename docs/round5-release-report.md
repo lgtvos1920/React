@@ -29,6 +29,14 @@
 Member B needs to perform an independent audit of the current `HEAD` and contracts. Once audited, the repository will be branched to `release/reactport-mvp` and tagged `v0.1.0-mvp`.
 
 ## 6. Build Artifacts
+- **Packaging Command**: `npm run build:win -w apps/desktop`
+- **Exit Code**: `0`
 - **Platform**: Windows x64
-- **Installer**: apps/desktop/dist/desktop-1.0.0-setup.exe
-- **SHA-256 Hash**: BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6
+- **Installer Path**: `apps/desktop/dist/desktop-1.0.0-setup.exe`
+- **Filename**: `desktop-1.0.0-setup.exe`
+- **File Size**: `95892564` bytes
+- **SHA-256 Hash**: `BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6`
+
+## 7. Tag Discrepancy
+- The tag `v0.1.0-mvp-rc1` points to `becbe10cedfb73804fdac68d25c4cafb0f869ce9` on the remote repository.
+- However, locally, the tag points to `99662b7c2aad43c651c4260d32a5817dbf7a9644`. This is an unresolved discrepancy that remains in RC1.

@@ -4,7 +4,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "echo 'test:not-applicable - Interfaces only, no runtime logic'"
   },
   "devDependencies": {
     "typescript": "^5.0.0"

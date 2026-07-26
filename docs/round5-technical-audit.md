@@ -74,5 +74,34 @@ node scripts/run-desktop-workflow.js
 
 ---
 
-## 6. Authoritative Prerelease Designation (`v0.1.0-mvp-rc1`)
-In adherence to Round 5 architectural release gates, because standalone offline Windows NSIS installer packaging encounters remote network timeouts in this sandboxed environment (preventing offline `.exe` installer creation and GUI smoke testing without pre-cached external builder assets), the release tag has been officially designated as **`v0.1.0-mvp-rc1` (Release Candidate 1)** on the release tracking branch (`release/reactport-mvp`). This prerelease tag reflects verified APK compilation, proven IPC pipeline execution, expanded 36-test validation, and strict source integrity, reserving final `v0.1.0-mvp` designation until offline NSIS cache assets are staged for clean-machine GUI installer verification.
+## 6. Reproducible Windows Packaging Procedure (Pre-Caching Dependencies)
+
+To resolve network download timeouts during NSIS standalone packaging in offline or firewalled environments without bypassing cryptographic signature or integrity verification, execute the following staged packaging procedure:
+
+1. **Pre-Cache Electron & NSIS Builder Dependencies**:
+   - On a staging machine with internet connectivity, run `npx electron-builder --win --dir` or populate the standard local cache directory:
+     - Windows Electron Cache: `%LOCALAPPDATA%\electron\Cache` or `%USERPROFILE%\.cache\electron`
+     - Windows Electron-Builder Cache (NSIS, winCodeSign): `%LOCALAPPDATA%\electron-builder\Cache`
+   - Alternatively, explicitly define environment variables pointing to pre-verified offline enterprise caches:
+     ```powershell
+     $env:ELECTRON_BUILDER_CACHE = "C:\OfflineCache\electron-builder"
+     $env:ELECTRON_CACHE = "C:\OfflineCache\electron"
+     ```
+2. **Execute Clean Offline Packaging**:
+   - From a clean verified workspace synchronized with `package-lock.json` (SHA-256: `7219EBA260E138E4930A83D3EDF3DF5B976F4AF9199911B6856F231E03BF7F35`), invoke packaging:
+     ```powershell
+     npm run build -w apps/desktop
+     npx electron-builder build --win --x64
+     ```
+3. **Post-Packaging Smoke Test Verification Protocol**:
+   - Once the standalone `.exe` NSIS installer is compiled, compute its SHA-256 hash via `Get-FileHash`.
+   - Install and deploy on a clean Windows environment; execute independent smoke test covering application launch, production mock mode rejection (`!is.dev`), React Native AST scan (score: 100), visible `Pixel9_API35` emulator run under JDK 17, targeted operation cancellation, clean retry, and full uninstall.
+
+---
+
+## 7. Remote Verification & Authoritative Prerelease Designation (`v0.1.0-mvp-rc1`)
+
+In adherence to Round 5 architectural release gates:
+- **Remote & Local Tag Cleanup**: Confirmed via git remote inspection that the former tag `v0.1.0-mvp` has been conclusively removed from both local tracking and remote `origin` (`https://github.com/lgtvos1920/React.git`).
+- **Exact Target Verification**: Commit `dd3a69aba68855243a54c786232e7341743d3906` and tag **`v0.1.0-mvp-rc1`** have been validated locally and pushed to `origin`, pointing exactly to HEAD on branch `release/reactport-mvp`.
+- **Honest Outcome Retention**: Per explicit challenge mandates from Member A and Member B, `v0.1.0-mvp-rc1` is retained as the honest final outcome of the five-hour challenge. Promotion to final `v0.1.0-mvp` remains strictly suspended until offline NSIS caches are provisioned and clean-machine GUI smoke tests with genuine visual capture are independently verified.

@@ -23,7 +23,9 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "@react-native-migration/contracts": "*"
+    "@react-native-migration/contracts": "*",
+    "@react-native-migration/android": "*",
+    "@react-native-migration/core": "*"
   },
   "devDependencies": {
     "@babel/core": "^8.0.1",

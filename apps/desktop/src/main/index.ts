@@ -64,69 +64,116 @@ app.whenReady().then(() => {
   }
 
   ipcMain.handle('migration:checkEnvironment', async () => {
-    if (!isMockMode) return { success: false, error: 'Production migration services are not yet available.' };
-    return { success: true, data: { status: 'ready' } };
+    try {
+      const { AndroidRunner } = require('@react-native-migration/android');
+      const runner = new AndroidRunner();
+      const res = runner.discoverSdk();
+      if (!res.success) return { success: false, error: res.error };
+      return { success: true, data: { status: 'ready', sdkPath: res.data } };
+    } catch (e: any) {
+      return { success: false, error: sanitizeError(e) };
+    }
   });
 
   ipcMain.handle('migration:listAvds', async () => {
-    if (!isMockMode) return { success: false, error: 'Production migration services are not yet available.' };
-    return { success: true, data: [{ id: 'Pixel_9_API_35', name: 'Pixel 9 API 35' }] };
+    try {
+      const { AndroidRunner } = require('@react-native-migration/android');
+      const runner = new AndroidRunner();
+      runner.discoverSdk();
+      const res = await runner.listAvds();
+      if (!res.success) return { success: false, error: res.error };
+      return { success: true, data: res.data?.map((name: string) => ({ id: name, name })) || [] };
+    } catch (e: any) {
+      return { success: false, error: sanitizeError(e) };
+    }
   });
 
   ipcMain.handle('migration:startPipeline', async (event, operationId: string, projectId: string) => {
-    if (!isMockMode) return { success: false, error: 'Production migration services are not yet available.' };
-    
     if (activeOperationId) {
       return { success: false, error: 'Pipeline already running.' };
     }
     
-    // Canonicalize paths (for future real implementation)
+    let safePath = projectId;
     try {
       const fs = require('fs');
-      fs.realpathSync(projectId); // Ensures it's a real path
-    } catch {
-      // fallback for mock
+      safePath = fs.realpathSync(projectId);
+    } catch (e: any) {
+      return { success: false, error: sanitizeError(e) };
     }
 
     activeOperationId = operationId;
     activeAbortController = new AbortController();
     
-    return new Promise((resolve) => {
-      const stages = ['Environment Check', 'Emulator Selection', 'Conversion', 'Gradle Build', 'APK Installation', 'Application Launch'];
-      let currentStageIndex = 0;
-      
-      const interval = setInterval(() => {
-        if (activeAbortController?.signal.aborted) {
-          clearInterval(interval);
-          activeOperationId = null;
-          resolve({ success: false, error: 'Pipeline was cancelled.' });
-          return;
-        }
+    return new Promise(async (resolve) => {
+      let runner: any;
+      try {
+        const { AndroidRunner } = require('@react-native-migration/android');
+        const { scanProject, convertProject } = require('@react-native-migration/core');
+        const path = require('path');
+        const fs = require('fs');
+        
+        runner = new AndroidRunner();
+        runner.discoverSdk();
+        
+        runner.on('progress', (p: any) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send('scan:progress', { 
+              operationId, 
+              progress: -1, // undefined progress
+              message: `[${p.stage}] ${p.status}: ${p.logs?.substring(0, 100) || ''}` 
+            });
+          }
+        });
 
-        const stage = stages[currentStageIndex];
-        if (!event.sender.isDestroyed()) {
-          event.sender.send('scan:progress', { 
-            operationId, 
-            progress: Math.floor((currentStageIndex / stages.length) * 100), 
-            message: `Running stage: ${stage}` 
-          });
-        }
+        const signal = activeAbortController?.signal;
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const scanRes = scanProject(safePath);
+        if (!scanRes.success) throw new Error('Scan failed: ' + scanRes.error);
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const outDir = path.resolve(safePath, '../out');
+        if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
         
-        currentStageIndex++;
+        const convRes = convertProject(safePath, outDir);
+        if (!convRes.success) throw new Error('Conversion failed: ' + convRes.error);
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const startRes = await runner.startEmulator('Pixel9_API35', false, signal);
+        if (!startRes.success) throw new Error('Emulator start failed: ' + startRes.error);
+        const serial = startRes.data;
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const bootRes = await runner.pollBootCompletion(serial, 120000, signal);
+        if (!bootRes.success) throw new Error('Boot poll failed: ' + bootRes.error);
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const javaHome = process.env.JAVA_HOME || 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
+        const buildRes = await runner.buildApk(safePath, javaHome, false, signal);
+        if (!buildRes.success) throw new Error('Build failed: ' + buildRes.error);
         
-        if (currentStageIndex >= stages.length) {
-          clearInterval(interval);
-          activeOperationId = null;
-          resolve({
-            success: true,
-            data: {
-              score: 95,
-              files: [{ name: 'App.js', status: 'migrated' }],
-              logs: ['Pipeline completed successfully.']
-            }
-          });
-        }
-      }, 500);
+        if (signal?.aborted) throw new Error('Cancelled');
+        const installRes = await runner.installApk(serial, buildRes.data, signal);
+        if (!installRes.success) throw new Error('Install failed: ' + installRes.error);
+
+        if (signal?.aborted) throw new Error('Cancelled');
+        const launchRes = await runner.launchApp(serial, 'com.reactnativetemplate', '.MainActivity', signal);
+        if (!launchRes.success) throw new Error('Launch failed: ' + launchRes.error);
+
+        activeOperationId = null;
+        resolve({
+          success: true,
+          data: {
+            score: 100,
+            files: [],
+            logs: ['Pipeline completed successfully on real emulator.']
+          }
+        });
+      } catch (e: any) {
+        if (runner) runner.cancelAll();
+        activeOperationId = null;
+        resolve({ success: false, error: sanitizeError(e) });
+      }
     });
   });
 

@@ -1,15 +1,29 @@
-import { AndroidRunner, StageProgress } from './runner';
-import { CommandResult } from '@react-native-migration/contracts';
+import { AndroidRunner } from './runner';
+import {
+  CommandResult,
+  StageProgress,
+  AndroidPipelineResult,
+  CheckEnvironmentFn,
+  ListAvdsFn,
+  RunAndroidPipelineFn,
+  CancelAndroidPipelineFn
+} from '@react-native-migration/contracts';
 
-export { AndroidRunner, StageProgress };
+export { AndroidRunner, StageProgress, AndroidPipelineResult };
+export type {
+  CheckEnvironmentFn,
+  ListAvdsFn,
+  RunAndroidPipelineFn,
+  CancelAndroidPipelineFn
+};
 
 const defaultRunner = new AndroidRunner();
 
-export function checkEnvironment(): CommandResult<string> {
+export const checkEnvironment: CheckEnvironmentFn = () => {
   return defaultRunner.discoverSdk();
-}
+};
 
-export async function listAvds(signal?: AbortSignal): Promise<CommandResult<string[]>> {
+export const listAvds: ListAvdsFn = async (signal?: AbortSignal) => {
   if (!defaultRunner.androidHome) {
     const res = defaultRunner.discoverSdk();
     if (!res.success) {
@@ -17,9 +31,9 @@ export async function listAvds(signal?: AbortSignal): Promise<CommandResult<stri
     }
   }
   return defaultRunner.listAvds(signal);
-}
+};
 
-export async function runAndroidPipeline(
+export const runAndroidPipeline: RunAndroidPipelineFn = async (
   avdName: string,
   projectPath: string,
   javaHome: string,
@@ -28,7 +42,7 @@ export async function runAndroidPipeline(
   onProgress?: (progress: StageProgress) => void,
   signal?: AbortSignal,
   headless = false
-): Promise<CommandResult<{ serial: string; apkPath: string }>> {
+) => {
   const progressListener = (p: StageProgress) => {
     if (onProgress && !signal?.aborted) {
       onProgress(p);
@@ -89,6 +103,6 @@ export async function runAndroidPipeline(
   }
 }
 
-export function cancelAndroidPipeline(): void {
+export const cancelAndroidPipeline: CancelAndroidPipelineFn = () => {
   defaultRunner.cancelAll();
-}
+};

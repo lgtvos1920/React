@@ -54,3 +54,28 @@ export interface ProjectReport {
   conversion?: ConversionResult;
   buildResult?: CommandResult;
 }
+
+export interface StageProgress {
+  stage: string;
+  status: 'running' | 'done' | 'error';
+  logs?: string;
+}
+
+export interface AndroidPipelineResult {
+  serial: string;
+  apkPath: string;
+}
+
+export type CheckEnvironmentFn = () => CommandResult<string>;
+export type ListAvdsFn = (signal?: AbortSignal) => Promise<CommandResult<string[]>>;
+export type RunAndroidPipelineFn = (
+  avdName: string,
+  projectPath: string,
+  javaHome: string,
+  packageName: string,
+  activityName: string,
+  onProgress?: (progress: StageProgress) => void,
+  signal?: AbortSignal,
+  headless?: boolean
+) => Promise<CommandResult<AndroidPipelineResult>>;
+export type CancelAndroidPipelineFn = () => void;

@@ -2,14 +2,10 @@ import { spawn, ChildProcess } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { EventEmitter } from 'events';
-import { CommandResult } from '@react-native-migration/contracts';
+import { CommandResult, StageProgress } from '@react-native-migration/contracts';
 import net from 'net';
 
-export interface StageProgress {
-  stage: string;
-  status: 'running' | 'done' | 'error';
-  logs?: string;
-}
+export { StageProgress };
 
 export class AndroidRunner extends EventEmitter {
   private activeProcesses: Set<ChildProcess> = new Set();

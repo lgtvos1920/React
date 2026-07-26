@@ -61,23 +61,53 @@ The integrated application architecture was tested directly through the compiled
 
 ---
 
-## 5. Reconciliation of Installer Inconsistency & Packaging Specification
+## 5. Installer Evidence — Dual-Claim Record (Unresolved, Not Overstated)
 
-A systematic architectural review reconciled the reported installer inconsistency between Member A and Member B before closing the project:
-- **Root Cause of Inconsistency**: Member A previously executed production application bundling (`npm run build -w apps/desktop`), which successfully generated complete, verified application client and SSR main distributions inside `apps/desktop/out` (`out/main/index.js`, `out/preload/index.js`, and `out/renderer/*`) with **exit code `0`**. However, when invoking standalone installer wrapping (`electron-builder build --win nsis`), remote GitHub network download channels experienced TCP timeouts in this sandboxed terminal environment.
-- Consequently, Member B correctly determined that while production Electron app bundling succeeded, standalone `.exe` NSIS installer creation and clean-machine GUI testing remain incomplete in an offline environment lacking pre-cached builder assets.
-- **Authoritative Packaging Specification**:
-  - **Packaging Command**: `npm run build -w apps/desktop && npx electron-builder build --win nsis --x64`
-  - **Application Build Exit Code**: `0`
-  - **Target Installer Path**: `C:\Users\ASUS\React\apps\desktop\dist\React-Native-Migration-Project-Setup-1.0.0.exe`
-  - **Target Filename & Architecture**: `React-Native-Migration-Project-Setup-1.0.0.exe` (`win32-x64` NSIS executable)
-  - **Embedded Application Files**: `out/main/index.js`, `out/preload/index.js`, `out/renderer/index.html`, and compiled CSS/JS assets.
-  - **Installer Size, SHA-256 & Clean Smoke Test**: Scheduled for immediate recording upon executing on an offline dependency-cached Windows staging environment prior to final release promotion.
-- **Explicit Test Script Compliance**: Replaced all placeholder or missing test scripts across workspaces (`packages/contracts` and root `package.json`) with explicit `test` and `test:not-applicable` commands explaining exactly why runtime unit tests do not apply to type-only interface packages, achieving clean test completion with exit code `0`.
+Both installer claims from Member A and Member B are recorded faithfully below without promoting one above the other. The installer is treated as **unverified** until all confirmation criteria are independently met.
+
+### Member A's Claim
+Member A reports that a locally-present, unsigned `desktop-1.0.0-setup.exe` was produced on the `release-candidate/0.1.0-mvp` branch (tip commit `e0d212c`), distinct from the frozen tagged commit. This claim has **not been independently confirmed** because:
+- No file-system hash has been independently re-computed and cross-checked against an untampered build output.
+- No clean-machine installation, launch sequence, or visual capture from that `.exe` has been provided.
+- The installer's build provenance (exact packaging command, electron-builder version, platform, and NSIS plugin origin) has not been documented.
+
+### Member B's Report
+Member B reports that NSIS packaging (`electron-builder build --win nsis`) did **not complete** during the automated challenge window due to remote GitHub network TCP timeouts required to download NSIS toolsets. Member B confirms only that:
+- The Electron application bundle (`npm run build -w apps/desktop`) compiled cleanly with exit code `0`, producing verified application distributions in `apps/desktop/out`.
+- No standalone `.exe` installer is confirmed to exist, or to have been tested, on a clean Windows environment.
+
+### Authoritative Status
+> **The installer is treated as unverified until the following confirmation criteria are all met independently by both members:**
+> - Exact file path and filename are confirmed locally present.
+> - SHA-256 is independently computed (`Get-FileHash`) directly from the local file.
+> - Build provenance is recorded: packaging command, electron-builder version, NSIS plugin source, platform, and exit code.
+> - Clean-machine installation, launch, and uninstall are performed and visually captured.
+
+No installer hash will be published in this document until these criteria are met.
 
 ---
 
-## 6. Prerelease Promotion Constraints & Authoritative RC1 Designation
-In strict adherence to Round 5 release gates, the release candidate **will not be promoted to final `v0.1.0-mvp`** until an NSIS installer is successfully created, installed on a clean Windows environment, launched, and verified with genuine screenshots. 
-- The former tag `v0.1.0-mvp` has been conclusively removed both locally and on remote `origin`.
-- The official release tag is officially designated as **`v0.1.0-mvp-rc1` (Release Candidate 1)** pointing precisely to commit `becbe10cedfb73804fdac68d25c4cafb0f869ce9` locally and on remote `origin`. This represents the honest, definitive outcome of the five-hour challenge, reflecting verified APK compilation (SHA-256: `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01`), proven IPC pipeline execution under JDK 17, expanded 36-test validation, lockfile synchronicity (SHA-256: `7219EBA260E138E4930A83D3EDF3DF5B976F4AF9199911B6856F231E03BF7F35`), and strict repository cleanliness while preserving integrity regarding clean-machine GUI installer verification.
+## 6. Frozen RC1 Designation, Branch Separation & Post-Challenge Promotion Backlog
+
+### Frozen Release Candidate Evidence
+- **Frozen Branch**: `release/reactport-mvp`
+- **Frozen Tag**: `v0.1.0-mvp-rc1` pointing precisely to commit `dad432eb51f517e2b3ddbafc865f3e2272e7be0e` (verified locally and on remote `origin`).
+- **Absent Tag**: `v0.1.0-mvp` is confirmed absent both locally and on remote `origin`.
+- The frozen tag **must not be moved or aliased** as part of the challenge outcome.
+
+### Separate Release-Candidate Branch
+Commit `e0d212c` on `remotes/origin/release-candidate/0.1.0-mvp` is acknowledged as a separate, independently-tracked remote branch from the frozen tagged commit. It is kept distinct and will only be formally merged or promoted after all eight post-challenge gates below pass independently.
+
+### Post-Challenge Promotion Backlog (All Eight Gates Required for `v0.1.0-mvp`)
+| # | Gate | Status |
+|---|------|--------|
+| 1 | Standalone NSIS installer compiled with pre-cached offline dependencies | ⏳ Pending |
+| 2 | Installer SHA-256 independently re-computed and published | ⏳ Pending |
+| 3 | Build provenance documented (command, eb version, NSIS origin, platform, exit code) | ⏳ Pending |
+| 4 | Clean-Windows installation performed and visually captured | ⏳ Pending |
+| 5 | Production application launch verified; mock rejection confirmed (`!is.dev`) | ⏳ Pending |
+| 6 | Real React Native project scan and visible `Pixel9_API35` pipeline under JDK 17 verified | ⏳ Pending |
+| 7 | Targeted operation cancellation, clean retry, and APK re-installation verified | ⏳ Pending |
+| 8 | Full application uninstall verified with genuine screenshots; both members independently confirm | ⏳ Pending |
+
+No further challenge-related release claims will be made. RC1 is the definitive, honest final outcome of the five-hour challenge.

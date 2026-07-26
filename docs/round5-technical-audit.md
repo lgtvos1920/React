@@ -99,16 +99,34 @@ To resolve network download timeouts during NSIS standalone packaging in offline
 
 ---
 
-## 7. Remote Verification, Installer Reconciliation & Authoritative Prerelease Designation (`v0.1.0-mvp-rc1`)
+## 7. Technical Closure: Frozen Evidence, Dual-Claim Installer Record & Post-Challenge Protocol
 
-In strict adherence to Round 5 architectural release gates and final project closure protocols between Member A and Member B:
-- **Remote & Local Tag Cleanup**: Confirmed via git remote inspection that the former tag `v0.1.0-mvp` has been conclusively removed from both local tracking and remote `origin` (`https://github.com/lgtvos1920/React.git`).
-- **Exact Target Verification**: Commit `becbe10cedfb73804fdac68d25c4cafb0f869ce9` and tag **`v0.1.0-mvp-rc1`** have been validated locally and pushed to `origin`, pointing exactly to HEAD on branch `release/reactport-mvp`.
-- **Preserved Cryptographic Evidence**:
-  - **Lockfile SHA-256 Hash**: `7219EBA260E138E4930A83D3EDF3DF5B976F4AF9199911B6856F231E03BF7F35` (`package-lock.json`)
-  - **Release APK SHA-256 Hash**: `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01` (`app-debug.apk`)
-  - **Test Suite Completeness**: **36 passing release gate tests / 0 failures** across core, android, contracts, and desktop workspaces with exit code `0`.
-- **Reconciled Installer Specification & Smoke-Test Protocol**:
-  - Both members confirm that while production application distributions (`out/main/index.js`, `out/preload/index.js`, and compiled renderer assets) build cleanly with exit code `0`, standalone `.exe` installer synthesis (`electron-builder build --win nsis`) requires offline cached dependency staging to prevent remote TCP timeouts.
-  - Target Installer Signature specification: `React-Native-Migration-Project-Setup-1.0.0.exe` (`win32-x64`), embedding compiled main/renderer application distributions under standard integrity verification.
-- **Honest Outcome Retention**: Per explicit challenge mandates from Member A and Member B, `v0.1.0-mvp-rc1` is officially retained as the definitive, honest final outcome of the five-hour challenge. Promotion to final `v0.1.0-mvp` remains strictly reserved until offline NSIS caches are provisioned and clean-machine GUI smoke tests with genuine visual capture are independently verified by both members.
+### Preserved Frozen Evidence (Member B — Permanent Record)
+All authoritative evidence is preserved and must not be altered as part of the challenge outcome:
+- **Frozen Branch**: `release/reactport-mvp`
+- **Frozen Commit**: `dad432eb51f517e2b3ddbafc865f3e2272e7be0e`
+- **Frozen Tag**: `v0.1.0-mvp-rc1` — confirmed pointing to `dad432eb51f517e2b3ddbafc865f3e2272e7be0e` both locally and on remote `origin` (`https://github.com/lgtvos1920/React.git`). **Tag must not be moved or re-aliased.**
+- **Absent Tag**: `v0.1.0-mvp` is confirmed absent both locally and on remote `origin`.
+- **Lockfile SHA-256**: `7219EBA260E138E4930A83D3EDF3DF5B976F4AF9199911B6856F231E03BF7F35` (`package-lock.json`)
+- **Release APK SHA-256**: `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01` (`app-debug.apk`)
+- **Test Suite**: **36 passing release gate tests / 0 failures** across core, android, contracts, and desktop workspaces (exit code `0`).
+- **E2E Evidence**: JDK 17 high-level IPC pipeline execution, 229,446 ms total duration, visible `Pixel9_API35` (`emulator-5554`), Gradle 9 `assembleDebug` in 2m 45s, source-preservation proof across 52 source files with zero mutations.
+
+### Dual-Claim Installer Record (Unresolved, Not Overstated)
+Both claims are recorded as separate, unresolved first-person reports. No claim is promoted as authoritative until independently verified criteria are met.
+
+**Member A's Claim**: A locally-present, unsigned `desktop-1.0.0-setup.exe` was produced on the separate `release-candidate/0.1.0-mvp` remote branch (tip commit `e0d212c`). This claim is **unconfirmed** because no independent file-system hash, build provenance record, or clean-machine visual evidence has been provided alongside it.
+
+**Member B's Report**: NSIS packaging (`electron-builder build --win nsis`) did **not complete** in the challenge window due to remote TCP download timeouts. Member B confirms only that production Electron application bundling (`npm run build -w apps/desktop`) succeeded cleanly with exit code `0`.
+
+> The installer remains **unverified**. No installer hash or clean-machine evidence will be appended to this document until all criteria below are independently met by both members.
+
+### Member B's Post-Challenge Inspection Protocol (If Work Resumes)
+If and when post-challenge work resumes with Member A's reported installer:
+1. Independently locate the `.exe` locally and verify its file path and filename exactly.
+2. Compute SHA-256 independently via `Get-FileHash <path> -Algorithm SHA256` without trusting any previously stated hash.
+3. Inspect embedded application files (`asar` or `Resources` directory) and verify build provenance: exact packaging command, `electron-builder` version, NSIS plugin origin, and target platform.
+4. Perform a clean-Windows installation on an isolated machine; capture genuine screenshots at each step.
+5. Verify production launch, mock rejection (`!is.dev`), real React Native AST scan, visible `Pixel9_API35` pipeline under JDK 17, targeted operation cancellation, clean retry, and full uninstall.
+6. Append exact commands, durations, exit codes, artifact hashes, and screenshots to this document.
+7. Only after all eight gates in `docs/round5-release-report.md` pass and both members independently confirm: create `v0.1.0-mvp` from the appropriate commit, keeping `v0.1.0-mvp-rc1` permanently preserved.

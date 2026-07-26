@@ -110,12 +110,12 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
         </div>
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Total Files</div>
-          <div className="stat-value">{results.files.length}</div>
+          <div className="stat-value">{results.files?.length || 0}</div>
         </div>
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Errors</div>
           <div className="stat-value text-error">
-            {results.files.filter((f) => f.status === 'error').length}
+            {results.files?.filter((f) => f.status === 'error').length || 0}
           </div>
         </div>
       </div>
@@ -124,7 +124,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3>File Status</h3>
           <div className="table-container" style={{ flex: 1, overflowY: 'auto' }} tabIndex={0}>
-            {results.files.length === 0 ? (
+            {(!results.files || results.files.length === 0) ? (
                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>No files scanned.</div>
             ) : (
               <table>
@@ -135,7 +135,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
                   </tr>
                 </thead>
                 <tbody>
-                  {results.files.map((file, i) => (
+                  {(results.files || []).map((file, i) => (
                     <tr key={i}>
                       <td>{file.name}</td>
                       <td>
@@ -155,7 +155,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3>Build Console</h3>
           <div className="console-window" style={{ flex: 1, marginTop: 0 }} tabIndex={0}>
-            {results.logs.length === 0 ? (
+            {(!results.logs || results.logs.length === 0) ? (
                <div style={{ color: 'var(--text-secondary)' }}>No logs available.</div>
             ) : (
               results.logs.map((log, i) => (

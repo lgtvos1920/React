@@ -5,8 +5,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "echo \"No tests apply: contracts is a type-only package of pure TypeScript interfaces and enums with zero runtime business logic.\" && exit 0",
-    "test:not-applicable": "echo \"No tests apply: contracts is a type-only package of pure TypeScript interfaces and enums with zero runtime business logic.\" && exit 0"
+    "test": "echo 'test:not-applicable - Interfaces only, no runtime logic'"
   },
   "devDependencies": {
     "typescript": "^5.0.0"

@@ -2,73 +2,29 @@ import { spawn, ChildProcess } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { EventEmitter } from 'events';
-import { CommandResult, StageProgress } from '@react-native-migration/contracts';
+import { CommandResult } from '@react-native-migration/contracts';
 import net from 'net';
 
-export { StageProgress };
+export interface StageProgress {
+  stage: string;
+  status: 'running' | 'done' | 'error';
+  logs?: string;
+}
 
 export class AndroidRunner extends EventEmitter {
   private activeProcesses: Set<ChildProcess> = new Set();
-  private operationProcesses: Map<string, Set<ChildProcess>> = new Map();
-  private cancelledOperations: Set<string> = new Set();
   public androidHome: string = '';
 
   constructor() {
     super();
   }
 
-  public registerOperation(operationId: string): boolean {
-    if (this.operationProcesses.has(operationId)) {
-      return false; // Concurrent operation with same ID already active
-    }
-    this.operationProcesses.set(operationId, new Set());
-    this.cancelledOperations.delete(operationId);
-    return true;
+  public emitProgress(stage: string, status: 'running' | 'done' | 'error', logs?: string, signal?: AbortSignal) {
+    if (signal?.aborted) return;
+    this.emit('progress', { stage, status, logs });
   }
 
-  public unregisterOperation(operationId: string): void {
-    this.operationProcesses.delete(operationId);
-    this.cancelledOperations.delete(operationId);
-  }
 
-  public cancelOperation(operationId: string): boolean {
-    if (!operationId || typeof operationId !== 'string') return false;
-    if (!this.operationProcesses.has(operationId)) return false;
-    this.cancelledOperations.add(operationId);
-    const procs = this.operationProcesses.get(operationId)!;
-    for (const cp of procs) {
-      if (cp.pid) {
-        if (process.platform === 'win32') {
-          spawn('taskkill', ['/PID', cp.pid.toString(), '/T', '/F'], { shell: false });
-        } else {
-          cp.kill('SIGKILL');
-        }
-      }
-      this.activeProcesses.delete(cp);
-    }
-    procs.clear();
-    this.operationProcesses.delete(operationId);
-    return true;
-  }
-
-  public emitProgress(stage: string, status: 'running' | 'done' | 'error', logs?: string, signal?: AbortSignal, operationId?: string) {
-    if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) return;
-    this.emit('progress', { stage, status, logs, operationId });
-  }
-
-  public cancelAll() {
-    for (const cp of this.activeProcesses) {
-      if (cp.pid) {
-        if (process.platform === 'win32') {
-          spawn('taskkill', ['/PID', cp.pid.toString(), '/T', '/F'], { shell: false });
-        } else {
-          cp.kill('SIGKILL');
-        }
-      }
-    }
-    this.activeProcesses.clear();
-    this.operationProcesses.clear();
-  }
 
   private async isPortFree(port: number): Promise<boolean> {
     return new Promise((resolve) => {
@@ -96,15 +52,12 @@ export class AndroidRunner extends EventEmitter {
     cwd?: string, 
     env?: NodeJS.ProcessEnv,
     stage?: string,
-    signal?: AbortSignal,
-    operationId?: string
+    signal?: AbortSignal
   ): Promise<{ stdout: string, stderr: string }> {
     return new Promise((resolve, reject) => {
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return reject(new Error('Operation cancelled'));
-      }
+      if (signal?.aborted) return reject(new Error('Operation cancelled'));
       
-      if (stage) this.emitProgress(stage, 'running', `> ${executable} ${args.join(' ')}\n`, signal, operationId);
+      if (stage) this.emitProgress(stage, 'running', `> ${executable} ${args.join(' ')}\n`, signal);
 
       let spawnExe = executable;
       let spawnArgs = args;
@@ -115,12 +68,6 @@ export class AndroidRunner extends EventEmitter {
 
       const cp = spawn(spawnExe, spawnArgs, { shell: false, cwd, env: { ...process.env, ...env } });
       this.activeProcesses.add(cp);
-      if (operationId) {
-        if (!this.operationProcesses.has(operationId)) {
-          this.operationProcesses.set(operationId, new Set());
-        }
-        this.operationProcesses.get(operationId)!.add(cp);
-      }
 
       const onAbort = () => {
         if (cp.pid) {
@@ -141,47 +88,39 @@ export class AndroidRunner extends EventEmitter {
       let stderr = '';
 
       cp.stdout.on('data', (data) => {
-        if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) return;
-        let logText = data.toString();
-        stdout += logText;
+        if (signal?.aborted) return;
+        const text = data.toString();
+        stdout += text;
         if (stdout.length > 50000) stdout = '...[truncated]\n' + stdout.slice(-49000);
-        if (logText.length > 50000) logText = '...[truncated]\n' + logText.slice(-49000);
-        if (stage) this.emitProgress(stage, 'running', logText, signal, operationId);
+        if (stage) this.emitProgress(stage, 'running', text, signal);
       });
 
       cp.stderr.on('data', (data) => {
-        if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) return;
-        let logText = data.toString();
-        stderr += logText;
+        if (signal?.aborted) return;
+        const text = data.toString();
+        stderr += text;
         if (stderr.length > 50000) stderr = '...[truncated]\n' + stderr.slice(-49000);
-        if (logText.length > 50000) logText = '...[truncated]\n' + logText.slice(-49000);
-        if (stage) this.emitProgress(stage, 'running', logText, signal, operationId);
+        if (stage) this.emitProgress(stage, 'running', text, signal);
       });
 
       cp.on('error', (err) => {
         this.activeProcesses.delete(cp);
-        if (operationId && this.operationProcesses.has(operationId)) {
-          this.operationProcesses.get(operationId)!.delete(cp);
-        }
         if (signal) signal.removeEventListener('abort', onAbort);
-        if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) return;
-        if (stage) this.emitProgress(stage, 'error', err.message, signal, operationId);
+        if (signal?.aborted) return;
+        if (stage) this.emitProgress(stage, 'error', err.message, signal);
         reject(err);
       });
 
       cp.on('close', (code) => {
         this.activeProcesses.delete(cp);
-        if (operationId && this.operationProcesses.has(operationId)) {
-          this.operationProcesses.get(operationId)!.delete(cp);
-        }
         if (signal) signal.removeEventListener('abort', onAbort);
-        if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) return;
+        if (signal?.aborted) return;
         if (code === 0) {
-          if (stage) this.emitProgress(stage, 'done', undefined, signal, operationId);
+          if (stage) this.emitProgress(stage, 'done', undefined, signal);
           resolve({ stdout, stderr });
         } else {
           const msg = `Command failed with exit code ${code}\nStderr:\n${stderr}`;
-          if (stage) this.emitProgress(stage, 'error', msg, signal, operationId);
+          if (stage) this.emitProgress(stage, 'error', msg, signal);
           reject(new Error(msg));
         }
       });
@@ -218,14 +157,12 @@ export class AndroidRunner extends EventEmitter {
     }
   }
 
-  public async startEmulator(avdName: string, headless = false, signal?: AbortSignal, operationId?: string): Promise<CommandResult<string>> {
+  public async startEmulator(avdName: string, headless = false, signal?: AbortSignal): Promise<CommandResult<string>> {
     if (!/^[a-zA-Z0-9_.-]+$/.test(avdName)) {
-      return { success: false, error: 'Invalid AVD name', operationId: operationId || 'start-emulator' };
+      return { success: false, error: 'Invalid AVD name', operationId: 'start-emulator' };
     }
     try {
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return { success: false, error: 'Operation cancelled', operationId: operationId || 'start-emulator' };
-      }
+      if (signal?.aborted) return { success: false, error: 'Operation cancelled', operationId: 'start-emulator' };
       
       const port = await this.getFreeEmulatorPort();
       const serial = `emulator-${port}`;
@@ -234,16 +171,10 @@ export class AndroidRunner extends EventEmitter {
       const args = ['-avd', avdName, '-port', port.toString(), '-no-snapshot-load'];
       if (headless) args.push('-no-window');
       
-      this.emitProgress('emulator-startup', 'running', `Starting ${avdName} on ${serial}...\n`, signal, operationId);
+      this.emitProgress('emulator-startup', 'running', `Starting ${avdName} on ${serial}...\n`, signal);
       
       const cp = spawn(emulatorPath, args, { shell: false });
       this.activeProcesses.add(cp);
-      if (operationId) {
-        if (!this.operationProcesses.has(operationId)) {
-          this.operationProcesses.set(operationId, new Set());
-        }
-        this.operationProcesses.get(operationId)!.add(cp);
-      }
       
       const onAbort = () => {
         if (cp.pid) {
@@ -258,48 +189,37 @@ export class AndroidRunner extends EventEmitter {
       
       cp.on('close', () => {
         this.activeProcesses.delete(cp);
-        if (operationId && this.operationProcesses.has(operationId)) {
-          this.operationProcesses.get(operationId)!.delete(cp);
-        }
         if (signal) signal.removeEventListener('abort', onAbort);
       });
       
-      return { success: true, data: serial, operationId: operationId || 'start-emulator' };
+      return { success: true, data: serial, operationId: 'start-emulator' };
     } catch (e: any) {
-      return { success: false, error: e.message, operationId: operationId || 'start-emulator' };
+      return { success: false, error: e.message, operationId: 'start-emulator' };
     }
   }
 
-  public async pollBootCompletion(serial: string, timeoutMs = 60000, signal?: AbortSignal, operationId?: string): Promise<CommandResult<void>> {
-    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: operationId || 'poll-boot' };
+  public async pollBootCompletion(serial: string, timeoutMs = 60000, signal?: AbortSignal): Promise<CommandResult<void>> {
+    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: 'poll-boot' };
     const start = Date.now();
     const adb = fs.realpathSync(path.join(this.androidHome, 'platform-tools', 'adb.exe'));
     
     while (Date.now() - start < timeoutMs) {
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return { success: false, error: 'Operation cancelled', operationId: operationId || 'poll-boot' };
-      }
+      if (signal?.aborted) return { success: false, error: 'Operation cancelled', operationId: 'poll-boot' };
       try {
-        const { stdout } = await this.runSafeCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], undefined, undefined, undefined, signal, operationId);
+        const { stdout } = await this.runSafeCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], undefined, undefined, undefined, signal);
         if (stdout.trim() === '1') {
-          return { success: true, operationId: operationId || 'poll-boot' };
+          return { success: true, operationId: 'poll-boot' };
         }
       } catch (e) {
         // Device not ready yet, continue polling
       }
       await new Promise(r => setTimeout(r, 2000));
     }
-    return { success: false, error: 'Boot completion timeout', operationId: operationId || 'poll-boot' };
+    return { success: false, error: 'Boot completion timeout', operationId: 'poll-boot' };
   }
 
-  public async buildApk(projectPath: string, javaHome: string, clean = false, signal?: AbortSignal, operationId?: string): Promise<CommandResult<string>> {
+  public async buildApk(projectPath: string, javaHome: string, clean = false, signal?: AbortSignal): Promise<CommandResult<string>> {
     try {
-      if (!javaHome || !fs.existsSync(javaHome)) {
-        return { success: false, error: 'JAVA_HOME path is not specified or invalid', operationId: operationId || 'build-apk' };
-      }
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return { success: false, error: 'Operation cancelled', operationId: operationId || 'build-apk' };
-      }
       const realProjectPath = fs.realpathSync(projectPath);
       const gradlew = fs.realpathSync(path.join(realProjectPath, 'android', 'gradlew.bat'));
       
@@ -308,47 +228,127 @@ export class AndroidRunner extends EventEmitter {
       await this.runSafeCommand(gradlew, args, path.join(realProjectPath, 'android'), {
         ANDROID_HOME: this.androidHome,
         JAVA_HOME: javaHome
-      }, 'gradle-build', signal, operationId);
+      }, 'gradle-build', signal);
 
       const apkPath = path.resolve(realProjectPath, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
       if (fs.existsSync(apkPath)) {
-        return { success: true, data: apkPath, operationId: operationId || 'build-apk' };
+        return { success: true, data: apkPath, operationId: 'build-apk' };
       }
-      return { success: false, error: 'APK not found after build', operationId: operationId || 'build-apk' };
+      return { success: false, error: 'APK not found after build', operationId: 'build-apk' };
     } catch (e: any) {
-      return { success: false, error: e.message, operationId: operationId || 'build-apk' };
+      return { success: false, error: e.message, operationId: 'build-apk' };
     }
   }
 
-  public async installApk(serial: string, apkPath: string, signal?: AbortSignal, operationId?: string): Promise<CommandResult<void>> {
-    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: operationId || 'install' };
-    if (!fs.existsSync(apkPath)) return { success: false, error: 'Invalid APK path', operationId: operationId || 'install' };
+  public async installApk(serial: string, apkPath: string, signal?: AbortSignal): Promise<CommandResult<void>> {
+    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: 'install' };
+    if (!fs.existsSync(apkPath)) return { success: false, error: 'Invalid APK path', operationId: 'install' };
     try {
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return { success: false, error: 'Operation cancelled', operationId: operationId || 'install' };
-      }
       const adb = fs.realpathSync(path.join(this.androidHome, 'platform-tools', 'adb.exe'));
-      await this.runSafeCommand(adb, ['-s', serial, 'install', '-r', apkPath], undefined, undefined, 'apk-install', signal, operationId);
-      return { success: true, operationId: operationId || 'install' };
+      await this.runSafeCommand(adb, ['-s', serial, 'install', '-r', apkPath], undefined, undefined, 'apk-install', signal);
+      return { success: true, operationId: 'install' };
     } catch (e: any) {
-      return { success: false, error: e.message, operationId: operationId || 'install' };
+      return { success: false, error: e.message, operationId: 'install' };
     }
   }
 
-  public async launchApp(serial: string, packageName: string, activityName: string, signal?: AbortSignal, operationId?: string): Promise<CommandResult<void>> {
-    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: operationId || 'launch' };
-    if (!/^[a-zA-Z0-9_.-]+$/.test(packageName)) return { success: false, error: 'Invalid package name', operationId: operationId || 'launch' };
-    if (!/^[a-zA-Z0-9_.-]+$/.test(activityName)) return { success: false, error: 'Invalid activity name', operationId: operationId || 'launch' };
+  public async launchApp(serial: string, packageName: string, activityName: string, signal?: AbortSignal): Promise<CommandResult<void>> {
+    if (!/^emulator-\d+$/.test(serial)) return { success: false, error: 'Invalid serial', operationId: 'launch' };
+    if (!/^[a-zA-Z0-9_.-]+$/.test(packageName)) return { success: false, error: 'Invalid package name', operationId: 'launch' };
+    if (!/^[a-zA-Z0-9_.-]+$/.test(activityName)) return { success: false, error: 'Invalid activity name', operationId: 'launch' };
     
     try {
-      if (signal?.aborted || (operationId && this.cancelledOperations.has(operationId))) {
-        return { success: false, error: 'Operation cancelled', operationId: operationId || 'launch' };
-      }
       const adb = fs.realpathSync(path.join(this.androidHome, 'platform-tools', 'adb.exe'));
-      await this.runSafeCommand(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${packageName}/${activityName}`], undefined, undefined, 'launch', signal, operationId);
-      return { success: true, operationId: operationId || 'launch' };
+      await this.runSafeCommand(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${packageName}/${activityName}`], undefined, undefined, 'launch', signal);
+      return { success: true, operationId: 'launch' };
     } catch (e: any) {
-      return { success: false, error: e.message, operationId: operationId || 'launch' };
+      return { success: false, error: e.message, operationId: 'launch' };
+    }
+  }
+
+  public async runPipeline(options: import('@react-native-migration/contracts').RunPipelineOptions): Promise<CommandResult<import('@react-native-migration/contracts').AndroidPipelineResult>> {
+    const { operationId, canonicalProjectPath, generatedOutputPath, selectedAvd, javaHome, packageName, activityName, visibleEmulator, signal, onProgress } = options;
+    
+    const sendProgress = (stage: string, status: 'running'|'done'|'error', logs?: string) => {
+      if (signal?.aborted) return;
+      if (onProgress) onProgress({ stage, status, logs });
+    };
+
+    try {
+      if (signal?.aborted) throw new Error('Cancelled');
+      
+      this.discoverSdk();
+
+      const { scanProject, convertProject } = require('@react-native-migration/core');
+      
+      // Path validation and containment check
+      const realProject = fs.realpathSync(canonicalProjectPath);
+      const parentOut = fs.realpathSync(path.dirname(generatedOutputPath));
+      
+      const outName = path.basename(generatedOutputPath);
+      if (!/^[\w.-]+$/.test(outName)) throw new Error('Invalid output path name');
+      const safeOut = path.join(parentOut, outName);
+      
+      if (!fs.existsSync(safeOut)) fs.mkdirSync(safeOut, { recursive: true });
+      const realOut = fs.realpathSync(safeOut);
+      if (!realOut.startsWith(parentOut)) throw new Error('Symlink escape detected');
+
+      sendProgress('scan', 'running', 'Scanning project...');
+      const scanRes = scanProject(realProject);
+      if (!scanRes.success) throw new Error('Scan failed: ' + scanRes.error);
+      sendProgress('scan', 'done');
+
+      if (signal?.aborted) throw new Error('Cancelled');
+
+      sendProgress('convert', 'running', 'Converting components...');
+      const convRes = convertProject(realProject, realOut);
+      if (!convRes.success) throw new Error('Conversion failed: ' + convRes.error);
+      sendProgress('convert', 'done');
+
+      if (signal?.aborted) throw new Error('Cancelled');
+      
+      const originalEmitProgress = this.emitProgress;
+      this.emitProgress = (stage, status, logs, sig) => {
+        if (sig?.aborted || signal?.aborted) return;
+        sendProgress(stage, status, logs);
+        originalEmitProgress.call(this, stage, status, logs, sig);
+      };
+
+      const startRes = await this.startEmulator(selectedAvd, !visibleEmulator, signal);
+      if (!startRes.success) throw new Error('Emulator start failed: ' + startRes.error);
+      const serial = startRes.data as string;
+      
+      const bootRes = await this.pollBootCompletion(serial, 120000, signal);
+      if (!bootRes.success) throw new Error('Boot poll failed: ' + bootRes.error);
+      
+      const buildRes = await this.buildApk(realProject, javaHome, false, signal);
+      if (!buildRes.success) throw new Error('Build failed: ' + buildRes.error);
+      const apkPath = buildRes.data as string;
+      
+      const installRes = await this.installApk(serial, apkPath, signal);
+      if (!installRes.success) throw new Error('Install failed: ' + installRes.error);
+      
+      const launchRes = await this.launchApp(serial, packageName, activityName, signal);
+      if (!launchRes.success) throw new Error('Launch failed: ' + launchRes.error);
+      
+      this.emitProgress = originalEmitProgress; // Restore
+
+      if (signal?.aborted) throw new Error('Cancelled');
+
+      return {
+        success: true,
+        operationId,
+        data: {
+          report: scanRes.data,
+          conversion: convRes.data,
+          serial,
+          generatedOutputDirectory: realOut,
+          apkPath
+        }
+      };
+    } catch (e: any) {
+      sendProgress('pipeline', 'error', e.message);
+      return { success: false, error: e.message, operationId };
     }
   }
 }

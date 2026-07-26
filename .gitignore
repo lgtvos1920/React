@@ -1,9 +1,5 @@
-node_modules/
-dist/
-build/
-.cxx/
-*.log
-.vscode/
-fixtures/out/
-fixtures/converted-output/
+﻿node_modules/
 out/
+**/dist/
+*.tsbuildinfo
+apps/desktop/dist/

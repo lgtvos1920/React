@@ -5,17 +5,18 @@ import { ProjectReport, CommandResult } from '@react-native-migration/contracts'
 const IGNORED_DIRS = ['node_modules', '.git', 'build', 'dist', 'out'];
 const BROWSER_APIS = ['window', 'document', 'localStorage', 'sessionStorage', 'navigator'];
 
-export function scanProject(projectDir: string, options?: { signal?: AbortSignal }): CommandResult<ProjectReport> {
-  const result = {
-    framework: 'unknown' as 'react' | 'unknown',
-    language: 'mixed' as 'typescript' | 'javascript' | 'mixed',
+export function scanProject(projectDir: string): CommandResult<ProjectReport> {
+  const result: ProjectReport = {
+    framework: 'unknown',
+    language: 'mixed',
     totalFiles: 0,
-    ignorableDirectories: [] as string[],
-    malformedFiles: [] as string[],
-    browserApisFound: [] as { file: string; api: string }[],
+    ignorableDirectories: [],
+    malformedFiles: [],
+    browserApisFound: [],
     symlinkBoundariesCrossed: false,
-    score: 100,
-    transparentScore: 100
+    transparentScore: 100,
+    score: 0,
+    files: []
   };
 
   let hasTs = false;
@@ -23,9 +24,6 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
   let hasReact = false;
 
   function walk(dir: string) {
-    if (options?.signal?.aborted) {
-      throw new Error('Scan cancelled by operation signal');
-    }
     let entries;
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -34,9 +32,6 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
     }
 
     for (const entry of entries) {
-      if (options?.signal?.aborted) {
-        throw new Error('Scan cancelled by operation signal');
-      }
       const fullPath = path.join(dir, entry.name);
       
       if (entry.isSymbolicLink()) {
@@ -46,7 +41,7 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
 
       if (entry.isDirectory()) {
         if (IGNORED_DIRS.includes(entry.name)) {
-          result.ignorableDirectories.push(fullPath);
+          result.ignorableDirectories!.push(fullPath);
           continue;
         }
         walk(fullPath);
@@ -55,7 +50,7 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
           continue;
         }
 
-        result.totalFiles++;
+        result.totalFiles!++;
 
         if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) hasTs = true;
         if (entry.name.endsWith('.js') || entry.name.endsWith('.jsx')) hasJs = true;
@@ -65,7 +60,7 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
           content = fs.readFileSync(fullPath, 'utf8');
           require('@babel/parser').parse(content, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
         } catch (e) {
-          result.malformedFiles.push(fullPath);
+          result.malformedFiles!.push(fullPath);
           continue;
         }
 
@@ -75,7 +70,7 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
 
         for (const api of BROWSER_APIS) {
           if (new RegExp(`\\b${api}\\b`).test(content)) {
-            result.browserApisFound.push({ file: fullPath, api });
+            result.browserApisFound!.push({ file: fullPath, api });
           }
         }
       }
@@ -98,9 +93,8 @@ export function scanProject(projectDir: string, options?: { signal?: AbortSignal
   else if (!hasTs && hasJs) result.language = 'javascript';
   else result.language = 'mixed';
 
-  const penalty = (result.browserApisFound.length * 5) + (result.malformedFiles.length * 10);
+  const penalty = (result.browserApisFound!.length * 5) + (result.malformedFiles!.length * 10);
   result.transparentScore = Math.max(0, 100 - penalty);
-  result.score = result.transparentScore;
 
   return { success: true, data: result, operationId: 'scan' };
 }

@@ -4,9 +4,9 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "strict": true,
-    "skipLibCheck": true,
     "declaration": true,
     "esModuleInterop": true,
+    "skipLibCheck": true,
     "outDir": "dist"
   },
   "include": ["src"]

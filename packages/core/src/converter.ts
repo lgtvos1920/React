@@ -10,7 +10,7 @@ const VIEW_ELEMENTS = ['div', 'section', 'main'];
 const TEXT_ELEMENTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'];
 const BROWSER_EVENTS = ['onMouseOver', 'onMouseOut', 'onMouseEnter', 'onMouseLeave'];
 
-export function convertProject(sourceDir: string, outDir: string, options?: { signal?: AbortSignal }): CommandResult<ConversionResult[]> {
+export function convertProject(sourceDir: string, outDir: string): CommandResult<ConversionResult[]> {
   const results: ConversionResult[] = [];
   
   try {
@@ -26,14 +26,8 @@ export function convertProject(sourceDir: string, outDir: string, options?: { si
     }
 
     function walk(dir: string) {
-      if (options?.signal?.aborted) {
-        throw new Error('Conversion cancelled by operation signal');
-      }
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const entry of entries) {
-        if (options?.signal?.aborted) {
-          throw new Error('Conversion cancelled by operation signal');
-        }
         if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
         const fullPath = path.join(dir, entry.name);
         
@@ -77,9 +71,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
   const rnImports = new Set<string>();
 
   traverse(ast, {
-    JSXOpeningElement(pathNode: any) {
+    JSXOpeningElement(pathNode) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode as any)) {
+      if (nameNode.type === 'JSXIdentifier') {
         const tagName = nameNode.name;
         
         if (VIEW_ELEMENTS.includes(tagName)) {
@@ -92,19 +86,20 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
           nameNode.name = 'Pressable';
           rnImports.add('Pressable');
         } else if (tagName === 'img') {
-          const srcAttr = pathNode.node.attributes.find((a: any) => t.isJSXAttribute(a as any) && a.name.name === 'src');
+          const srcAttr = pathNode.node.attributes.find(a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' && a.name.name === 'src');
           let safe = false;
-          if (srcAttr && t.isJSXAttribute(srcAttr as any)) {
-            if (t.isStringLiteral(srcAttr.value as any)) {
+          if (srcAttr && srcAttr.type === 'JSXAttribute') {
+            if (srcAttr.value?.type === 'StringLiteral') {
               if (srcAttr.value.value.startsWith('http') || srcAttr.value.value.startsWith('data:')) {
                 safe = true;
                 srcAttr.name.name = 'source';
+                // @ts-expect-error Babel AST version mismatch across monorepo packages
                 srcAttr.value = t.jsxExpressionContainer(t.objectExpression([
-                  t.objectProperty(t.identifier('uri'), srcAttr.value)
+                  t.objectProperty(t.identifier('uri'), srcAttr.value as t.Expression)
                 ]));
               }
-            } else if (t.isJSXExpressionContainer(srcAttr.value as any) && t.isCallExpression(srcAttr.value.expression as any)) {
-              if (t.isIdentifier(srcAttr.value.expression.callee as any, { name: 'require' })) {
+            } else if (srcAttr.value?.type === 'JSXExpressionContainer' && srcAttr.value.expression.type === 'CallExpression') {
+              if (srcAttr.value.expression.callee.type === 'Identifier' && srcAttr.value.expression.callee.name === 'require') {
                 safe = true;
                 srcAttr.name.name = 'source';
               }
@@ -120,24 +115,24 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
         }
       }
 
-      pathNode.node.attributes.forEach((attr: any) => {
-        if (t.isJSXAttribute(attr as any)) {
+      pathNode.node.attributes.forEach(attr => {
+        if (attr.type === 'JSXAttribute' && attr.name.type === 'JSXIdentifier') {
           if (attr.name.name === 'className') {
             warnings.push({ type: 'css-class', message: 'CSS classes are not supported in React Native', line: pathNode.node.loc?.start.line });
           }
           if (attr.name.name === 'onClick') {
             attr.name.name = 'onPress';
           }
-          if (BROWSER_EVENTS.includes(attr.name.name as string)) {
+          if (BROWSER_EVENTS.includes(attr.name.name)) {
             warnings.push({ type: 'browser-handler', message: `Browser event ${attr.name.name} is not supported`, line: pathNode.node.loc?.start.line });
           }
         }
       });
     },
 
-    JSXClosingElement(pathNode: any) {
+    JSXClosingElement(pathNode) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode as any)) {
+      if (nameNode.type === 'JSXIdentifier') {
         const tagName = nameNode.name;
         if (VIEW_ELEMENTS.includes(tagName)) nameNode.name = 'View';
         else if (TEXT_ELEMENTS.includes(tagName)) nameNode.name = 'Text';
@@ -146,11 +141,11 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       }
     },
 
-    JSXElement(pathNode: any) {
+    JSXElement(pathNode) {
       const nameNode = pathNode.node.openingElement.name;
-      if (t.isJSXIdentifier(nameNode as any) && (nameNode.name === 'Pressable' || nameNode.name === 'button')) {
-        const hasInvalidText = pathNode.node.children.some((child: any) => {
-          if (t.isJSXText(child as any) && child.value.trim().length > 0) return true;
+      if (nameNode.type === 'JSXIdentifier' && (nameNode.name === 'Pressable' || nameNode.name === 'button')) {
+        const hasInvalidText = pathNode.node.children.some(child => {
+          if (child.type === 'JSXText' && child.value.trim().length > 0) return true;
           return false;
         });
         if (hasInvalidText) {
@@ -159,9 +154,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       }
     },
 
-    Identifier(pathNode: any) {
+    Identifier(pathNode) {
       if (['window', 'document', 'localStorage'].includes(pathNode.node.name)) {
-        if (!t.isMemberExpression(pathNode.parent as any) || pathNode.parent.property !== pathNode.node) {
+        if (pathNode.parent.type !== 'MemberExpression' || (pathNode.parent as any).property !== pathNode.node) {
            warnings.push({ type: 'dom-api', message: `Browser API ${pathNode.node.name} used`, line: pathNode.node.loc?.start.line });
         }
       }

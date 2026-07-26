@@ -4,18 +4,41 @@ export interface FileFinding {
     status: MigrationStatus;
     message?: string;
 }
-export interface CommandResult {
+export interface CommandResult<T = void> {
     success: boolean;
-    output: string;
+    output?: string;
+    data?: T;
+    error?: string;
+    operationId?: string;
+}
+export interface ConversionWarning {
+    type: 'css-class' | 'dom-api' | 'unsupported-element' | 'unsafe-image' | 'nested-text' | 'browser-handler';
+    message: string;
+    line?: number;
 }
 export interface ConversionResult {
-    fileCount: number;
-    errorCount: number;
+    success?: boolean;
+    sourceFile?: string;
+    outputFile?: string;
+    warnings?: ConversionWarning[];
+    fileCount?: number;
+    errorCount?: number;
 }
 export interface ProjectReport {
     score: number;
     files: FileFinding[];
     logs: string[];
+    framework?: 'react' | 'unknown';
+    language?: 'typescript' | 'javascript' | 'mixed';
+    totalFiles?: number;
+    ignorableDirectories?: string[];
+    malformedFiles?: string[];
+    browserApisFound?: {
+        file: string;
+        api: string;
+    }[];
+    symlinkBoundariesCrossed?: boolean;
+    transparentScore?: number;
     conversion?: ConversionResult;
-    buildResult?: CommandResult;
+    buildResult?: CommandResult<any>;
 }

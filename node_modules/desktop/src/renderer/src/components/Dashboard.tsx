@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, Copy, Check, FileCode2 } from 'lucide-react'
-import type { ProjectReport } from '@migration-project/contracts'
+import type { ProjectReport } from '@react-native-migration/contracts'
 
 export function Dashboard({ results, error, onReset }: { results: ProjectReport | null, error: string | null, onReset: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -26,7 +26,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
 
   const handleConvert = async () => {
     try {
-      if (window.migration) {
+      if (window.migration && window.migration.convertProject) {
         const res = await window.migration.convertProject()
         if (!res.success) {
           setConvertError(res.error || 'Conversion failed')

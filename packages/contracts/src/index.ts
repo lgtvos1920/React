@@ -23,6 +23,31 @@ export interface ConversionWarning {
 export interface ConversionResult {
   success?: boolean;
   sourceFile?: string;
+export type MigrationStatus = 'pending' | 'migrated' | 'error' | 'warning';
+
+export interface FileFinding {
+  name: string;
+  status: MigrationStatus;
+  message?: string;
+}
+
+export interface CommandResult<T = void> {
+  success: boolean;
+  output?: string;
+  data?: T;
+  error?: string;
+  operationId?: string;
+}
+
+export interface ConversionWarning {
+  type: 'css-class' | 'dom-api' | 'unsupported-element' | 'unsafe-image' | 'nested-text' | 'browser-handler';
+  message: string;
+  line?: number;
+}
+
+export interface ConversionResult {
+  success?: boolean;
+  sourceFile?: string;
   outputFile?: string;
   warnings?: ConversionWarning[];
   fileCount?: number;
@@ -30,9 +55,9 @@ export interface ConversionResult {
 }
 
 export interface ProjectReport {
-  score: number;
-  files: FileFinding[];
-  logs: string[];
+  score?: number;
+  files?: FileFinding[];
+  logs?: string[];
   
   framework?: 'react' | 'unknown';
   language?: 'typescript' | 'javascript' | 'mixed';

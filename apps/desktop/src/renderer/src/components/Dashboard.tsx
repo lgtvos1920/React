@@ -73,7 +73,6 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
     )
   }
 
-  const files = results.files || []
   const logs = results.logs || []
   const score = results.score ?? 0
 

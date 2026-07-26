@@ -2,18 +2,6 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 const icon = join(__dirname, '../../resources/icon.png')
-import fs from 'fs'
-
-// Authoritative integration of real migration engine and android runner
-import { scanProject, convertProject } from '@react-native-migration/core'
-import { 
-  runPipeline, 
-  cancelPipeline, 
-  checkEnvironment, 
-  listAvds, 
-  StageProgress,
-  RunPipelineOptions 
-} from '@react-native-migration/android'
 
 function sanitizeError(e: any): string {
   if (e instanceof Error) return e.message;
@@ -178,60 +166,7 @@ app.whenReady().then(() => {
     }
   });
 
-  // Exact Member B Exported Android Runner Contract IPCs
-  ipcMain.handle('android:checkEnvironment', async () => {
-    return checkEnvironment()
-  })
 
-  ipcMain.handle('android:listAvds', async () => {
-    return listAvds()
-  })
-
-  const runPipelineHandler = async (event: any, operationId: string, avdName = 'Pixel9_API35', projectPath = 'C:/Users/ASUS/React/fixtures/react-native-template', javaHome = 'C:/Program Files/Microsoft/jdk-17.0.19.10-hotspot', packageName = 'com.reactnativetemplate', activityName = '.MainActivity', headless = false) => {
-    try {
-      if (!is.dev && process.env.MOCK_MODE === '1') {
-        return { success: false, error: 'Mock fallback behavior rejected in production environments.' }
-      }
-      if (!operationId || typeof operationId !== 'string') throw new Error('Invalid operation ID')
-      if (activeOperationIds.has(operationId)) {
-        return { success: false, error: `Concurrent operation rejected: operation ID "${operationId}" is already active.` }
-      }
-      activeOperationIds.add(operationId)
-      const ac = new AbortController()
-      activeAbortControllers.set(operationId, ac)
-
-      const onProgress = (prog: StageProgress) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send('android:progress', { operationId, ...prog })
-        }
-      }
-
-      const options: RunPipelineOptions = {
-        projectPath,
-        avdName,
-        javaHome,
-        packageName,
-        activityName,
-        headless,
-        operationId,
-        onProgress,
-        signal: ac.signal
-      }
-
-      const res = await runPipeline(options)
-
-      activeOperationIds.delete(operationId)
-      activeAbortControllers.delete(operationId)
-      return res
-    } catch (err) {
-      activeOperationIds.delete(operationId)
-      activeAbortControllers.delete(operationId)
-      return { success: false, error: sanitizeError(err) }
-    }
-  };
-
-  ipcMain.handle('android:runPipeline', runPipelineHandler)
-  ipcMain.handle('migration:runPipeline', runPipelineHandler)
 
   createWindow()
 

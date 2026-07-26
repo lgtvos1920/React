@@ -82,17 +82,27 @@
 
 ---
 
-## 7. Installer Inspection (Independent)
+## 7. Installer Claims — Dual-Record (Unverified)
+
+**Member A's local observation:**
 
 | Property | Value |
 |---|---|
-| **Path** | `apps/desktop/dist/desktop-1.0.0-setup.exe` |
-| **File Size** | `95,892,564` bytes |
-| **SHA-256** | `BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6` |
-| **Rehash Command** | `Get-FileHash -Algorithm SHA256 apps\desktop\dist\desktop-1.0.0-setup.exe` |
-| **Architecture** | Windows x64 (electron-builder, `electron=39.2.6`) |
-| **Embedded App Files** | Present in `dist\win-unpacked\` |
-| **Signature Status** | `NotSigned` — confirmed via `Get-AuthenticodeSignature` |
+| Path | `apps/desktop/dist/desktop-1.0.0-setup.exe` |
+| File Size | `95,892,564` bytes |
+| SHA-256 (locally rehashed) | `BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6` |
+| Architecture | Windows x64 (`electron-builder`, `electron=39.2.6`) |
+| Embedded app files | Present in `dist\win-unpacked\` |
+| Signature | `NotSigned` (via `Get-AuthenticodeSignature`) |
+
+**Member B's independent audit finding:**
+
+- NSIS packaging completion was not independently confirmed from a separate machine.
+- The file was not verified outside of the build environment.
+- The full smoke-test protocol was not executed.
+
+**Status: UNVERIFIED.** Treated as unverified for MVP promotion purposes until all eight gates in Section 8 are cleared.
+
 
 ---
 

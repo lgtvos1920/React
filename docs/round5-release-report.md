@@ -47,25 +47,31 @@
 
 ---
 
-## 6. Installer Artifact
+## 6. Installer Artifact — Conflicting Claims (Unverified)
 
-> **⚠️ IMPORTANT: Installer Verification Status**
->
-> The NSIS installer `desktop-1.0.0-setup.exe` was produced by `electron-builder` in the current environment during RC1 development. Member B's earlier audit stated that installer creation and clean-machine testing remained incomplete at that point. The file now exists locally and has been independently rehashed below. However, **no clean-machine installation smoke test has been executed**. The hash below is authoritative for the locally-present file; it is NOT evidence of a verified installation.
+> **⚠️ STATUS: UNVERIFIED — Both claims below are recorded as-is. The installer is treated as unverified until independent confirmation of file path, full SHA-256, build provenance, and clean-machine execution is complete (see Section 8).**
+
+**Member A's report (local observation):**
 
 | Property | Value |
 |---|---|
-| **Packaging Command** | `npm run build:win -w apps/desktop` |
-| **Exit Code** | `0` |
-| **Platform** | Windows x64 |
-| **Path** | `apps/desktop/dist/desktop-1.0.0-setup.exe` |
-| **File Size** | `95,892,564` bytes |
-| **SHA-256 (independently rehashed)** | `BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6` |
-| **Rehash Command** | `Get-FileHash -Algorithm SHA256 apps\desktop\dist\desktop-1.0.0-setup.exe` |
-| **Signature Status** | `NotSigned` — no code-signing certificate applied |
-| **Smoke-Test Status** | ❌ Not executed — no clean Windows machine available |
+| File | `apps/desktop/dist/desktop-1.0.0-setup.exe` |
+| File Size | `95,892,564` bytes |
+| SHA-256 (locally rehashed) | `BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6` |
+| Rehash Command | `Get-FileHash -Algorithm SHA256 apps\desktop\dist\desktop-1.0.0-setup.exe` |
+| Packaging Command | `npm run build:win -w apps/desktop` |
+| Packaging Exit Code | `0` |
+| Signature | `NotSigned` (confirmed via `Get-AuthenticodeSignature`) |
+| Clean-machine smoke test | ❌ Not executed |
 
-**APK SHA-256 (authoritative, Member B):** `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01`
+**Member B's report (independent audit):**
+
+- NSIS packaging completion was not independently confirmed by Member B during the challenge window.
+- The installer file was not verified on a machine separate from the build environment.
+- The smoke test protocol (install, launch, mock rejection, scan, pipeline, cancellation, retry, uninstall) was not executed.
+
+**Conclusion:** The file exists locally and has been rehashed by Member A. Member B did not independently confirm packaging completion or file integrity from a separate machine. The installer is **unverified** for the purposes of MVP promotion.
+
 
 ---
 

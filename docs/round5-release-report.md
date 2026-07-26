@@ -27,3 +27,8 @@
 
 ## 5. Next Steps
 Member B needs to perform an independent audit of the current `HEAD` and contracts. Once audited, the repository will be branched to `release/reactport-mvp` and tagged `v0.1.0-mvp`.
+
+## 6. Build Artifacts
+- **Platform**: Windows x64
+- **Installer**: apps/desktop/dist/desktop-1.0.0-setup.exe
+- **SHA-256 Hash**: BA4E14197ED536D042417827B1AABDB37CBF23668CD7EA66440F8E5FD54E99B6

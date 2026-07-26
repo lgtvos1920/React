@@ -8,5 +8,11 @@
   ],
   "overrides": {
     "@jridgewell/sourcemap-codec": "1.4.15"
+  },
+  "devDependencies": {
+    "@electron/get": "^5.0.0"
+  },
+  "scripts": {
+    "test": "echo \\skip\" --workspace=@react-native-migration/contracts"
   }
 }

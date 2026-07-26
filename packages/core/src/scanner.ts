@@ -1,4 +1,3 @@
-// @ts-nocheck
 import fs from 'fs';
 import path from 'path';
 import { ProjectReport, CommandResult } from '@react-native-migration/contracts';
@@ -15,7 +14,9 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
     malformedFiles: [],
     browserApisFound: [],
     symlinkBoundariesCrossed: false,
-    transparentScore: 100
+    transparentScore: 100,
+    score: 0,
+    files: []
   };
 
   let hasTs = false;
@@ -40,7 +41,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
 
       if (entry.isDirectory()) {
         if (IGNORED_DIRS.includes(entry.name)) {
-          result.ignorableDirectories.push(fullPath);
+          result.ignorableDirectories!.push(fullPath);
           continue;
         }
         walk(fullPath);
@@ -49,7 +50,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
           continue;
         }
 
-        result.totalFiles++;
+        result.totalFiles!++;
 
         if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) hasTs = true;
         if (entry.name.endsWith('.js') || entry.name.endsWith('.jsx')) hasJs = true;
@@ -59,7 +60,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
           content = fs.readFileSync(fullPath, 'utf8');
           require('@babel/parser').parse(content, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
         } catch (e) {
-          result.malformedFiles.push(fullPath);
+          result.malformedFiles!.push(fullPath);
           continue;
         }
 
@@ -69,7 +70,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
 
         for (const api of BROWSER_APIS) {
           if (new RegExp(`\\b${api}\\b`).test(content)) {
-            result.browserApisFound.push({ file: fullPath, api });
+            result.browserApisFound!.push({ file: fullPath, api });
           }
         }
       }
@@ -92,7 +93,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
   else if (!hasTs && hasJs) result.language = 'javascript';
   else result.language = 'mixed';
 
-  const penalty = (result.browserApisFound.length * 5) + (result.malformedFiles.length * 10);
+  const penalty = (result.browserApisFound!.length * 5) + (result.malformedFiles!.length * 10);
   result.transparentScore = Math.max(0, 100 - penalty);
 
   return { success: true, data: result, operationId: 'scan' };

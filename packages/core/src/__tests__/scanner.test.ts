@@ -26,10 +26,10 @@ describe('Scanner', () => {
     expect(res.data?.framework).toBe('react');
     expect(res.data?.language).toBe('mixed');
     expect(res.data?.totalFiles).toBe(2);
-    expect(res.data?.ignorableDirectories.length).toBe(1);
-    expect(res.data?.malformedFiles.length).toBe(1);
-    expect(res.data?.browserApisFound.length).toBe(1);
-    expect(res.data?.browserApisFound[0].api).toBe('window');
+    expect(res.data?.ignorableDirectories?.length).toBe(1);
+    expect(res.data?.malformedFiles?.length).toBe(1);
+    expect(res.data?.browserApisFound?.length).toBe(1);
+    expect(res.data?.browserApisFound?.[0].api).toBe('window');
     expect(res.data?.transparentScore).toBe(85); // 100 - (1 * 5) - (1 * 10)
   });
 });

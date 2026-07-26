@@ -1,4 +1,5 @@
 /// <reference types="@testing-library/jest-dom" />
+// @ts-ignore
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { BuildCenter } from '../BuildCenter';

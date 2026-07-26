@@ -1,5 +1,4 @@
 const { AndroidRunner } = require('../packages/android/dist/runner');
-const { scanProject, convertProject } = require('../packages/core/dist/index');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -24,52 +23,33 @@ function hashDirectory(dir) {
 async function main() {
   const runner = new AndroidRunner();
   const ac = new AbortController();
-  
-  runner.on('progress', (e) => {
-    console.log(`[${e.stage}] ${e.status}: ${e.logs?.trim() || ''}`);
-  });
-
-  const sdkRes = runner.discoverSdk();
-  if (!sdkRes.success) throw new Error(sdkRes.error);
-  console.log(`Found SDK at ${sdkRes.data}`);
 
   const sourceDir = path.resolve(__dirname, '../fixtures/react-native-template');
-  const outDir = path.resolve(__dirname, '../fixtures/out'); // Output moved outside to prevent containment error
+  const outDir = path.resolve(__dirname, '../fixtures/out');
   
   // Hash source files before
   const hashesBefore = hashDirectory(sourceDir);
   
-  console.log('--- SCANNING (packages/core) ---');
-  const scanRes = scanProject(sourceDir);
-  console.log('Scan success:', scanRes.success);
+  const options = {
+    operationId: 'e2e-test',
+    canonicalProjectPath: sourceDir,
+    generatedOutputPath: outDir,
+    selectedAvd: 'Pixel9_API35',
+    javaHome: 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot',
+    packageName: 'com.reactnativetemplate',
+    activityName: '.MainActivity',
+    visibleEmulator: true,
+    signal: ac.signal,
+    onProgress: (p) => {
+      console.log(`[${p.stage}] ${p.status}: ${p.logs?.trim() || ''}`);
+    }
+  };
+
+  console.log('--- STARTING HIGH-LEVEL PIPELINE ---');
+  const result = await runner.runPipeline(options);
+  if (!result.success) throw new Error(result.error);
   
-  console.log('--- CONVERTING (packages/core) ---');
-  const convRes = convertProject(sourceDir, outDir);
-  console.log('Conversion success:', convRes.success, convRes.error || '');
-  
-  console.log('--- STARTING EMULATOR ---');
-  const startRes = await runner.startEmulator('Pixel9_API35', false, ac.signal);
-  if (!startRes.success) throw new Error(startRes.error);
-  const serial = startRes.data;
-  console.log('Started emulator on serial:', serial);
-  
-  console.log('--- POLLING BOOT ---');
-  const bootRes = await runner.pollBootCompletion(serial, 120000, ac.signal);
-  if (!bootRes.success) throw new Error(bootRes.error);
-  
-  console.log('--- BUILDING APK ---');
-  const javaHome = 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
-  const buildRes = await runner.buildApk(sourceDir, javaHome, false, ac.signal);
-  if (!buildRes.success) throw new Error(buildRes.error);
-  
-  console.log('--- INSTALLING APK ---');
-  const apkPath = buildRes.data;
-  const installRes = await runner.installApk(serial, apkPath, ac.signal);
-  if (!installRes.success) throw new Error(installRes.error);
-  
-  console.log('--- LAUNCHING APP ---');
-  const launchRes = await runner.launchApp(serial, 'com.reactnativetemplate', '.MainActivity', ac.signal);
-  if (!launchRes.success) throw new Error(launchRes.error);
+  console.log('Pipeline successful!', result.data);
 
   console.log('--- HASHING AFTER ---');
   const hashesAfter = hashDirectory(sourceDir);
@@ -81,7 +61,6 @@ async function main() {
   }
 
   console.log('--- E2E COMPLETE ---');
-  runner.cancelAll();
   process.exit(0);
 }
 

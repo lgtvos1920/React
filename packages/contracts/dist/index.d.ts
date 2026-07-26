@@ -21,24 +21,58 @@ export interface ConversionResult {
     sourceFile?: string;
     outputFile?: string;
     warnings?: ConversionWarning[];
-    fileCount?: number;
-    errorCount?: number;
 }
 export interface ProjectReport {
-    score: number;
-    files: FileFinding[];
-    logs: string[];
+    /** Canonical readiness score */
+    score?: number;
+    /** Canonical list of file findings */
+    files?: FileFinding[];
+    /** Execution logs */
+    logs?: string[];
+    /** Analytic: framework type */
     framework?: 'react' | 'unknown';
+    /** Analytic: language type */
     language?: 'typescript' | 'javascript' | 'mixed';
+    /** Analytic: total number of files scanned */
     totalFiles?: number;
+    /** Analytic: directories that were safely ignored */
     ignorableDirectories?: string[];
+    /** Analytic: malformed or unparseable files */
     malformedFiles?: string[];
+    /** Analytic: browser-specific APIs found */
     browserApisFound?: {
         file: string;
         api: string;
     }[];
+    /** Analytic: indicates if symlink boundaries were crossed */
     symlinkBoundariesCrossed?: boolean;
+    /** Analytic: transparent score calculated independently */
     transparentScore?: number;
+    /** Legacy fields (optional) */
     conversion?: ConversionResult;
     buildResult?: CommandResult<any>;
+}
+export interface AndroidPipelineResult {
+    report: ProjectReport;
+    conversion: ConversionResult;
+    serial: string;
+    generatedOutputDirectory: string;
+    apkPath: string;
+}
+export interface StageProgress {
+    stage: string;
+    status: 'running' | 'done' | 'error';
+    logs?: string;
+}
+export interface RunPipelineOptions {
+    operationId: string;
+    canonicalProjectPath: string;
+    generatedOutputPath: string;
+    selectedAvd: string;
+    javaHome: string;
+    packageName: string;
+    activityName: string;
+    visibleEmulator: boolean;
+    signal?: AbortSignal;
+    onProgress?: (progress: StageProgress) => void;
 }

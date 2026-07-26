@@ -3,6 +3,11 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
+function sanitizeError(e: any): string {
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -51,17 +56,9 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // Strict mock mode check
-  const isMockMode = is.dev && process.env.MOCK_MIGRATION_MODE === 'true';
+  // Mock mode check handled by runner or elsewhere
 
-  let activeOperationId: string | null = null;
-  let activeAbortController: AbortController | null = null;
-
-  const sanitizeError = (err: any): string => {
-    if (typeof err === 'string') return err.replace(/\/[a-zA-Z0-9_\-\/]+/g, '[PATH_REDACTED]');
-    if (err && err.message) return err.message.replace(/\/[a-zA-Z0-9_\-\/]+/g, '[PATH_REDACTED]');
-    return 'An unexpected error occurred.';
-  }
+  const operations = new Map<string, AbortController>();
 
   ipcMain.handle('migration:checkEnvironment', async () => {
     try {
@@ -88,99 +85,77 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('migration:startPipeline', async (event, operationId: string, projectId: string) => {
-    if (activeOperationId) {
-      return { success: false, error: 'Pipeline already running.' };
+  ipcMain.handle('migration:startPipeline', async (event, operationId: string, projectId: string, simulateFailure?: boolean) => {
+    if (!operationId || typeof operationId !== 'string') {
+      return { success: false, error: 'Invalid operationId' };
+    }
+    if (operations.has(operationId)) {
+      return { success: false, error: 'Pipeline already running for this operation ID.' };
+    }
+    if (!projectId || typeof projectId !== 'string') {
+      return { success: false, error: 'Invalid projectId' };
+    }
+    if (simulateFailure && !is.dev) {
+      return { success: false, error: 'Mock mode is not available in production builds.' };
     }
     
-    let safePath = projectId;
+    let canonicalProjectPath = projectId;
     try {
       const fs = require('fs');
-      safePath = fs.realpathSync(projectId);
+      canonicalProjectPath = fs.realpathSync(projectId);
     } catch (e: any) {
       return { success: false, error: sanitizeError(e) };
     }
 
-    activeOperationId = operationId;
-    activeAbortController = new AbortController();
+    const abortController = new AbortController();
+    operations.set(operationId, abortController);
     
-    return new Promise(async (resolve) => {
-      let runner: any;
-      try {
-        const { AndroidRunner } = require('@react-native-migration/android');
-        const { scanProject, convertProject } = require('@react-native-migration/core');
-        const path = require('path');
-        const fs = require('fs');
-        
-        runner = new AndroidRunner();
-        runner.discoverSdk();
-        
-        runner.on('progress', (p: any) => {
+    try {
+      const { AndroidRunner } = require('@react-native-migration/android');
+      const path = require('path');
+      const runner = new AndroidRunner();
+      
+      const generatedOutputPath = path.resolve(canonicalProjectPath, '../out');
+      const javaHome = process.env.JAVA_HOME || 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
+      
+      const options = {
+        operationId,
+        canonicalProjectPath,
+        generatedOutputPath,
+        selectedAvd: 'Pixel9_API35',
+        javaHome,
+        packageName: 'com.reactnativetemplate',
+        activityName: '.MainActivity',
+        visibleEmulator: true,
+        signal: abortController.signal,
+        onProgress: (p: any) => {
           if (!event.sender.isDestroyed()) {
             event.sender.send('scan:progress', { 
               operationId, 
-              progress: -1, // undefined progress
+              progress: -1,
               message: `[${p.stage}] ${p.status}: ${p.logs?.substring(0, 100) || ''}` 
             });
           }
-        });
+        }
+      };
 
-        const signal = activeAbortController?.signal;
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const scanRes = scanProject(safePath);
-        if (!scanRes.success) throw new Error('Scan failed: ' + scanRes.error);
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const outDir = path.resolve(safePath, '../out');
-        if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
-        
-        const convRes = convertProject(safePath, outDir);
-        if (!convRes.success) throw new Error('Conversion failed: ' + convRes.error);
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const startRes = await runner.startEmulator('Pixel9_API35', false, signal);
-        if (!startRes.success) throw new Error('Emulator start failed: ' + startRes.error);
-        const serial = startRes.data;
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const bootRes = await runner.pollBootCompletion(serial, 120000, signal);
-        if (!bootRes.success) throw new Error('Boot poll failed: ' + bootRes.error);
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const javaHome = process.env.JAVA_HOME || 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
-        const buildRes = await runner.buildApk(safePath, javaHome, false, signal);
-        if (!buildRes.success) throw new Error('Build failed: ' + buildRes.error);
-        
-        if (signal?.aborted) throw new Error('Cancelled');
-        const installRes = await runner.installApk(serial, buildRes.data, signal);
-        if (!installRes.success) throw new Error('Install failed: ' + installRes.error);
-
-        if (signal?.aborted) throw new Error('Cancelled');
-        const launchRes = await runner.launchApp(serial, 'com.reactnativetemplate', '.MainActivity', signal);
-        if (!launchRes.success) throw new Error('Launch failed: ' + launchRes.error);
-
-        activeOperationId = null;
-        resolve({
-          success: true,
-          data: {
-            score: 100,
-            files: [],
-            logs: ['Pipeline completed successfully on real emulator.']
-          }
-        });
-      } catch (e: any) {
-        if (runner) runner.cancelAll();
-        activeOperationId = null;
-        resolve({ success: false, error: sanitizeError(e) });
+      const result = await runner.runPipeline(options);
+      if (!result.success) {
+         return { success: false, error: sanitizeError(result.error || 'Unknown error') };
       }
-    });
+      return { success: true, data: result.data };
+    } catch (e: any) {
+      return { success: false, error: sanitizeError(e) };
+    } finally {
+      operations.delete(operationId);
+    }
   });
 
   ipcMain.handle('migration:cancelOperation', async (_, operationId: string) => {
-    if (activeOperationId === operationId && activeAbortController) {
-      activeAbortController.abort();
-      activeOperationId = null;
+    const ac = operations.get(operationId);
+    if (ac) {
+      ac.abort();
+      operations.delete(operationId);
       return { success: true };
     }
     return { success: false, error: 'Unknown operation ID or already completed.' };

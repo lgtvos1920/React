@@ -1,4 +1,3 @@
-// @ts-nocheck
 import fs from 'fs';
 import path from 'path';
 import { parse } from '@babel/parser';
@@ -74,7 +73,7 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
   traverse(ast, {
     JSXOpeningElement(pathNode) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode)) {
+      if (nameNode.type === 'JSXIdentifier') {
         const tagName = nameNode.name;
         
         if (VIEW_ELEMENTS.includes(tagName)) {
@@ -87,19 +86,20 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
           nameNode.name = 'Pressable';
           rnImports.add('Pressable');
         } else if (tagName === 'img') {
-          const srcAttr = pathNode.node.attributes.find(a => t.isJSXAttribute(a) && a.name.name === 'src');
+          const srcAttr = pathNode.node.attributes.find(a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' && a.name.name === 'src');
           let safe = false;
-          if (srcAttr && t.isJSXAttribute(srcAttr)) {
-            if (t.isStringLiteral(srcAttr.value)) {
+          if (srcAttr && srcAttr.type === 'JSXAttribute') {
+            if (srcAttr.value?.type === 'StringLiteral') {
               if (srcAttr.value.value.startsWith('http') || srcAttr.value.value.startsWith('data:')) {
                 safe = true;
                 srcAttr.name.name = 'source';
+                // @ts-expect-error Babel AST version mismatch across monorepo packages
                 srcAttr.value = t.jsxExpressionContainer(t.objectExpression([
-                  t.objectProperty(t.identifier('uri'), srcAttr.value)
+                  t.objectProperty(t.identifier('uri'), srcAttr.value as t.Expression)
                 ]));
               }
-            } else if (t.isJSXExpressionContainer(srcAttr.value) && t.isCallExpression(srcAttr.value.expression)) {
-              if (t.isIdentifier(srcAttr.value.expression.callee, { name: 'require' })) {
+            } else if (srcAttr.value?.type === 'JSXExpressionContainer' && srcAttr.value.expression.type === 'CallExpression') {
+              if (srcAttr.value.expression.callee.type === 'Identifier' && srcAttr.value.expression.callee.name === 'require') {
                 safe = true;
                 srcAttr.name.name = 'source';
               }
@@ -116,14 +116,14 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
       }
 
       pathNode.node.attributes.forEach(attr => {
-        if (t.isJSXAttribute(attr as any)) {
+        if (attr.type === 'JSXAttribute' && attr.name.type === 'JSXIdentifier') {
           if (attr.name.name === 'className') {
             warnings.push({ type: 'css-class', message: 'CSS classes are not supported in React Native', line: pathNode.node.loc?.start.line });
           }
           if (attr.name.name === 'onClick') {
             attr.name.name = 'onPress';
           }
-          if (BROWSER_EVENTS.includes(attr.name.name as string)) {
+          if (BROWSER_EVENTS.includes(attr.name.name)) {
             warnings.push({ type: 'browser-handler', message: `Browser event ${attr.name.name} is not supported`, line: pathNode.node.loc?.start.line });
           }
         }
@@ -132,7 +132,7 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
 
     JSXClosingElement(pathNode) {
       const nameNode = pathNode.node.name;
-      if (t.isJSXIdentifier(nameNode as any)) {
+      if (nameNode.type === 'JSXIdentifier') {
         const tagName = nameNode.name;
         if (VIEW_ELEMENTS.includes(tagName)) nameNode.name = 'View';
         else if (TEXT_ELEMENTS.includes(tagName)) nameNode.name = 'Text';
@@ -143,9 +143,9 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
 
     JSXElement(pathNode) {
       const nameNode = pathNode.node.openingElement.name;
-      if (t.isJSXIdentifier(nameNode as any) && ((nameNode as any).name === 'Pressable' || (nameNode as any).name === 'button')) {
+      if (nameNode.type === 'JSXIdentifier' && (nameNode.name === 'Pressable' || nameNode.name === 'button')) {
         const hasInvalidText = pathNode.node.children.some(child => {
-          if (t.isJSXText(child as any) && (child as any).value.trim().length > 0) return true;
+          if (child.type === 'JSXText' && child.value.trim().length > 0) return true;
           return false;
         });
         if (hasInvalidText) {
@@ -156,7 +156,7 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
 
     Identifier(pathNode) {
       if (['window', 'document', 'localStorage'].includes(pathNode.node.name)) {
-        if (!t.isMemberExpression(pathNode.parent as any) || (pathNode.parent as any).property !== pathNode.node) {
+        if (pathNode.parent.type !== 'MemberExpression' || (pathNode.parent as any).property !== pathNode.node) {
            warnings.push({ type: 'dom-api', message: `Browser API ${pathNode.node.name} used`, line: pathNode.node.loc?.start.line });
         }
       }
@@ -170,8 +170,8 @@ export function convertFile(filePath: string, sourceRoot: string, outRoot: strin
         if (pathNode.node.source.value === 'react-native') {
           existingRnImport = pathNode.node;
           pathNode.node.specifiers.forEach(spec => {
-            if (t.isImportSpecifier(spec as any) && t.isIdentifier((spec as any).imported)) {
-              rnImports.add((spec as any).imported.name);
+            if (spec.type === 'ImportSpecifier' && spec.imported.type === 'Identifier') {
+              rnImports.add(spec.imported.name);
             }
           });
         }

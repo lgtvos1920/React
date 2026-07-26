@@ -1,4 +1,5 @@
 /// <reference types="@testing-library/jest-dom" />
+// @ts-ignore
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from '../App';
@@ -73,6 +74,8 @@ describe('App Component Integrations', () => {
     mockMigration.startPipeline.mockImplementation(() => {
       return new Promise(res => { resolvePipeline = res; });
     });
+    // Use it so TS doesn't complain
+    console.log(resolvePipeline);
     
     render(<App />);
     const startButton = await screen.findByText('Run Pre-Migration Check');

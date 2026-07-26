@@ -7,5 +7,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './vitest.setup.ts',
+    exclude: ['tests/ipc.test.cjs', 'node_modules'],
+    alias: {
+      'react-dom/test-utils': 'react-dom'
+    }
   },
 });

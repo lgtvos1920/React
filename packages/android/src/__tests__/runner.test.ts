@@ -149,4 +149,46 @@ describe('AndroidRunner', () => {
     expect(res.success).toBe(false);
     expect(res.error).toMatch(/Command failed with exit code 1/);
   });
+
+  describe('runPipeline', () => {
+    beforeEach(() => {
+      jest.mock('@react-native-migration/core', () => ({
+        scanProject: jest.fn().mockReturnValue({ success: true, data: { score: 100 } }),
+        convertProject: jest.fn().mockReturnValue({ success: true, data: { status: 'success' } })
+      }), { virtual: true });
+    });
+
+    const defaultOptions = {
+      operationId: 'op123',
+      canonicalProjectPath: 'C:\\proj',
+      generatedOutputPath: 'C:\\out\\proj',
+      selectedAvd: 'Pixel9_API35',
+      javaHome: 'C:\\jdk',
+      packageName: 'com.test',
+      activityName: '.Main',
+      visibleEmulator: false
+    };
+
+    it('rejects path escape in generatedOutputPath', async () => {
+      (fs.realpathSync as unknown as jest.Mock).mockImplementation((p: string) => {
+        if (p === 'C:\\proj') return 'C:\\proj';
+        if (p === 'C:\\out') return 'C:\\out';
+        if (p === 'C:\\out\\..\\windows') return 'C:\\windows'; // mock symlink escape
+        return p;
+      });
+      
+      const res = await runner.runPipeline({ ...defaultOptions, generatedOutputPath: 'C:\\out\\..\\windows' });
+      expect(res.success).toBe(false);
+      expect(res.error).toMatch(/Symlink escape detected/);
+    });
+
+    it('handles pipeline failures and propagates them', async () => {
+      (fs.realpathSync as unknown as jest.Mock).mockImplementation((p: string) => p);
+      jest.spyOn(runner, 'startEmulator').mockResolvedValue({ success: false, error: 'Start failed', operationId: 'x' });
+      
+      const res = await runner.runPipeline(defaultOptions);
+      expect(res.success).toBe(false);
+      expect(res.error).toMatch(/Emulator start failed/);
+    });
+  });
 });

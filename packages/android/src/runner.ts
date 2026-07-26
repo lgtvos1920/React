@@ -24,18 +24,7 @@ export class AndroidRunner extends EventEmitter {
     this.emit('progress', { stage, status, logs });
   }
 
-  public cancelAll() {
-    for (const cp of this.activeProcesses) {
-      if (cp.pid) {
-        if (process.platform === 'win32') {
-          spawn('taskkill', ['/PID', cp.pid.toString(), '/T', '/F'], { shell: false });
-        } else {
-          cp.kill('SIGKILL');
-        }
-      }
-    }
-    this.activeProcesses.clear();
-  }
+
 
   private async isPortFree(port: number): Promise<boolean> {
     return new Promise((resolve) => {
@@ -274,6 +263,92 @@ export class AndroidRunner extends EventEmitter {
       return { success: true, operationId: 'launch' };
     } catch (e: any) {
       return { success: false, error: e.message, operationId: 'launch' };
+    }
+  }
+
+  public async runPipeline(options: import('@react-native-migration/contracts').RunPipelineOptions): Promise<CommandResult<import('@react-native-migration/contracts').AndroidPipelineResult>> {
+    const { operationId, canonicalProjectPath, generatedOutputPath, selectedAvd, javaHome, packageName, activityName, visibleEmulator, signal, onProgress } = options;
+    
+    const sendProgress = (stage: string, status: 'running'|'done'|'error', logs?: string) => {
+      if (signal?.aborted) return;
+      if (onProgress) onProgress({ stage, status, logs });
+    };
+
+    try {
+      if (signal?.aborted) throw new Error('Cancelled');
+      
+      this.discoverSdk();
+
+      const { scanProject, convertProject } = require('@react-native-migration/core');
+      
+      // Path validation and containment check
+      const realProject = fs.realpathSync(canonicalProjectPath);
+      const parentOut = fs.realpathSync(path.dirname(generatedOutputPath));
+      
+      const outName = path.basename(generatedOutputPath);
+      if (!/^[\w.-]+$/.test(outName)) throw new Error('Invalid output path name');
+      const safeOut = path.join(parentOut, outName);
+      
+      if (!fs.existsSync(safeOut)) fs.mkdirSync(safeOut, { recursive: true });
+      const realOut = fs.realpathSync(safeOut);
+      if (!realOut.startsWith(parentOut)) throw new Error('Symlink escape detected');
+
+      sendProgress('scan', 'running', 'Scanning project...');
+      const scanRes = scanProject(realProject);
+      if (!scanRes.success) throw new Error('Scan failed: ' + scanRes.error);
+      sendProgress('scan', 'done');
+
+      if (signal?.aborted) throw new Error('Cancelled');
+
+      sendProgress('convert', 'running', 'Converting components...');
+      const convRes = convertProject(realProject, realOut);
+      if (!convRes.success) throw new Error('Conversion failed: ' + convRes.error);
+      sendProgress('convert', 'done');
+
+      if (signal?.aborted) throw new Error('Cancelled');
+      
+      const originalEmitProgress = this.emitProgress;
+      this.emitProgress = (stage, status, logs, sig) => {
+        if (sig?.aborted || signal?.aborted) return;
+        sendProgress(stage, status, logs);
+        originalEmitProgress.call(this, stage, status, logs, sig);
+      };
+
+      const startRes = await this.startEmulator(selectedAvd, !visibleEmulator, signal);
+      if (!startRes.success) throw new Error('Emulator start failed: ' + startRes.error);
+      const serial = startRes.data as string;
+      
+      const bootRes = await this.pollBootCompletion(serial, 120000, signal);
+      if (!bootRes.success) throw new Error('Boot poll failed: ' + bootRes.error);
+      
+      const buildRes = await this.buildApk(realProject, javaHome, false, signal);
+      if (!buildRes.success) throw new Error('Build failed: ' + buildRes.error);
+      const apkPath = buildRes.data as string;
+      
+      const installRes = await this.installApk(serial, apkPath, signal);
+      if (!installRes.success) throw new Error('Install failed: ' + installRes.error);
+      
+      const launchRes = await this.launchApp(serial, packageName, activityName, signal);
+      if (!launchRes.success) throw new Error('Launch failed: ' + launchRes.error);
+      
+      this.emitProgress = originalEmitProgress; // Restore
+
+      if (signal?.aborted) throw new Error('Cancelled');
+
+      return {
+        success: true,
+        operationId,
+        data: {
+          report: scanRes.data,
+          conversion: convRes.data,
+          serial,
+          generatedOutputDirectory: realOut,
+          apkPath
+        }
+      };
+    } catch (e: any) {
+      sendProgress('pipeline', 'error', e.message);
+      return { success: false, error: e.message, operationId };
     }
   }
 }

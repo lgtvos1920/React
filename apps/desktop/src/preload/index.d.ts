@@ -1,4 +1,4 @@
-import type { ProjectReport, ConversionResult } from '@migration-project/contracts'
+import type { ProjectReport, ConversionResult } from '@react-native-migration/contracts'
 
 export interface MigrationApi {
   selectProject: () => Promise<{ success: boolean; data?: { id: string; name: string; path: string }[]; error?: string }>;

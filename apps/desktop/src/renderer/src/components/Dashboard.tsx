@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, Copy, Check, FileCode2 } from 'lucide-react'
-import type { ProjectReport } from '@migration-project/contracts'
+import type { ProjectReport } from '@react-native-migration/contracts'
 
 export function Dashboard({ results, error, onReset }: { results: ProjectReport | null, error: string | null, onReset: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -73,6 +73,10 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
     )
   }
 
+  const files = results.files || []
+  const logs = results.logs || []
+  const score = results.score ?? 0
+
   return (
     <div className="flex flex-col" style={{ height: '100%' }}>
       <div className="flex items-center gap-4 mb-4" style={{ paddingBottom: '16px', borderBottom: '1px solid var(--border-color)', justifyContent: 'space-between' }}>
@@ -106,16 +110,16 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
       <div className="stat-grid">
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Readiness Score</div>
-          <div className="stat-value">{results.score}%</div>
+          <div className="stat-value">{score}%</div>
         </div>
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Total Files</div>
-          <div className="stat-value">{results.files.length}</div>
+          <div className="stat-value">{files.length}</div>
         </div>
         <div className="card stat-card" tabIndex={0}>
           <div className="stat-label">Errors</div>
           <div className="stat-value text-error">
-            {results.files.filter((f) => f.status === 'error').length}
+            {files.filter((f) => f.status === 'error').length}
           </div>
         </div>
       </div>
@@ -124,7 +128,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3>File Status</h3>
           <div className="table-container" style={{ flex: 1, overflowY: 'auto' }} tabIndex={0}>
-            {results.files.length === 0 ? (
+            {files.length === 0 ? (
                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>No files scanned.</div>
             ) : (
               <table>
@@ -135,7 +139,7 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
                   </tr>
                 </thead>
                 <tbody>
-                  {results.files.map((file, i) => (
+                  {files.map((file, i) => (
                     <tr key={i}>
                       <td>{file.name}</td>
                       <td>
@@ -155,10 +159,10 @@ export function Dashboard({ results, error, onReset }: { results: ProjectReport 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3>Build Console</h3>
           <div className="console-window" style={{ flex: 1, marginTop: 0 }} tabIndex={0}>
-            {results.logs.length === 0 ? (
+            {logs.length === 0 ? (
                <div style={{ color: 'var(--text-secondary)' }}>No logs available.</div>
             ) : (
-              results.logs.map((log, i) => (
+              logs.map((log, i) => (
                 <div key={i} className="console-line" style={{ color: log.includes('WARN') || log.includes('error') ? 'var(--status-warning)' : 'inherit' }}>
                   {log}
                 </div>

@@ -1,10 +1,12 @@
 {
-  "name": "@migration-project/contracts",
+  "name": "@react-native-migration/contracts",
   "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "echo \"No tests apply: contracts is a type-only package of pure TypeScript interfaces and enums with zero runtime business logic.\" && exit 0",
+    "test:not-applicable": "echo \"No tests apply: contracts is a type-only package of pure TypeScript interfaces and enums with zero runtime business logic.\" && exit 0"
   },
   "devDependencies": {
     "typescript": "^5.0.0"

@@ -1,9 +1,21 @@
 {
   "name": "migration-project",
+  "version": "1.0.0",
   "private": true,
   "workspaces": [
     "apps/*",
     "packages/*",
     "fixtures/*"
-  ]
+  ],
+  "scripts": {
+    "test": "npm test -w packages/core -w packages/android -w packages/contracts -w apps/desktop",
+    "test:not-applicable": "echo \"Root workspace is a multi-package orchestration container; runtime tests apply exclusively to individual component packages via npm test.\" && exit 0"
+  },
+  "overrides": {
+    "@babel/code-frame": "^7.26.2",
+    "@babel/helper-validator-identifier": "^7.25.9"
+  },
+  "dependencies": {
+    "@esbuild/win32-x64": "^0.28.1"
+  }
 }

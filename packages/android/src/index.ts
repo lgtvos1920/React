@@ -1,4 +1,6 @@
 import { AndroidRunner } from './runner';
+import path from 'path';
+import { scanProject, convertProject } from '@react-native-migration/core';
 import {
   CommandResult,
   StageProgress,
@@ -6,7 +8,10 @@ import {
   CheckEnvironmentFn,
   ListAvdsFn,
   RunAndroidPipelineFn,
-  CancelAndroidPipelineFn
+  CancelAndroidPipelineFn,
+  RunPipelineOptions,
+  RunPipelineFn,
+  CancelPipelineFn
 } from '@react-native-migration/contracts';
 
 export { AndroidRunner, StageProgress, AndroidPipelineResult };
@@ -14,7 +19,10 @@ export type {
   CheckEnvironmentFn,
   ListAvdsFn,
   RunAndroidPipelineFn,
-  CancelAndroidPipelineFn
+  CancelAndroidPipelineFn,
+  RunPipelineOptions,
+  RunPipelineFn,
+  CancelPipelineFn
 };
 
 const defaultRunner = new AndroidRunner();
@@ -119,3 +127,76 @@ export const cancelAndroidPipeline: CancelAndroidPipelineFn = (operationId: stri
   }
   return defaultRunner.cancelOperation(operationId);
 };
+
+export const runPipeline: RunPipelineFn = async (options: RunPipelineOptions) => {
+  if (!options || !options.operationId || typeof options.operationId !== 'string') {
+    throw new Error('runPipeline requires a valid options object with a mandatory operationId.');
+  }
+  const opId = options.operationId;
+  const signal = options.signal;
+  const onProgress = options.onProgress;
+
+  const emit = (stage: string, status: 'running' | 'done' | 'error', logs?: string) => {
+    if (onProgress && !signal?.aborted) {
+      onProgress({ stage, status, logs });
+    }
+  };
+
+  try {
+    if (signal?.aborted) return { success: false, error: 'Operation cancelled', operationId: opId };
+
+    emit('environment-check', 'running', 'Discovering Android SDK...');
+    const sdkRes = checkEnvironment();
+    if (!sdkRes.success) {
+      emit('environment-check', 'error', sdkRes.error || 'SDK not found');
+      return { success: false, error: sdkRes.error || 'Android SDK not found', operationId: opId };
+    }
+    emit('environment-check', 'done', `SDK discovered at ${sdkRes.data}`);
+
+    emit('project-scan', 'running', 'Scanning project AST and structure...');
+    const scanRes = await scanProject(options.projectPath);
+    if (!scanRes.success) {
+      emit('project-scan', 'error', scanRes.error || 'Scan failed');
+      return { success: false, error: scanRes.error || 'Project scan failed', operationId: opId };
+    }
+    emit('project-scan', 'done', `Scan finished. Readiness score: ${scanRes.data?.score}/100`);
+
+    const outDir = options.outputDir || path.join(options.projectPath, '..', 'converted-output');
+    emit('project-conversion', 'running', `Converting components into ${outDir}...`);
+    const convRes = convertProject(options.projectPath, outDir);
+    if (!convRes.success) {
+      emit('project-conversion', 'error', convRes.error || 'Conversion failed');
+      return { success: false, error: convRes.error || 'Project conversion failed', operationId: opId };
+    }
+    emit('project-conversion', 'done', 'Conversion completed successfully.');
+
+    // Execute Android pipeline on the source or converted output
+    const avdName = options.avdName || 'Pixel9_API35';
+    const javaHome = options.javaHome || process.env.JAVA_HOME || 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
+    const packageName = options.packageName || 'com.reactnativetemplate';
+    const activityName = options.activityName || '.MainActivity';
+    const headless = options.headless ?? false;
+
+    return await runAndroidPipeline(
+      avdName,
+      options.projectPath,
+      javaHome,
+      packageName,
+      activityName,
+      onProgress,
+      signal,
+      headless,
+      opId
+    );
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Pipeline error', operationId: opId };
+  }
+};
+
+export const cancelPipeline: CancelPipelineFn = (operationId: string) => {
+  if (!operationId || typeof operationId !== 'string') {
+    throw new Error('Operation-scoped cancellation requires a valid operationId.');
+  }
+  return defaultRunner.cancelOperation(operationId);
+};
+

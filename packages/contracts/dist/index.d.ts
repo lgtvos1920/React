@@ -53,7 +53,21 @@ export interface AndroidPipelineResult {
     serial: string;
     apkPath: string;
 }
+export interface RunPipelineOptions {
+    projectPath: string;
+    outputDir?: string;
+    avdName?: string;
+    javaHome?: string;
+    packageName?: string;
+    activityName?: string;
+    headless?: boolean;
+    operationId: string;
+    onProgress?: (progress: StageProgress) => void;
+    signal?: AbortSignal;
+}
 export type CheckEnvironmentFn = () => CommandResult<string>;
 export type ListAvdsFn = (signal?: AbortSignal) => Promise<CommandResult<string[]>>;
 export type RunAndroidPipelineFn = (avdName: string, projectPath: string, javaHome: string, packageName: string, activityName: string, onProgress?: (progress: StageProgress) => void, signal?: AbortSignal, headless?: boolean, operationId?: string) => Promise<CommandResult<AndroidPipelineResult>>;
+export type RunPipelineFn = (options: RunPipelineOptions) => Promise<CommandResult<AndroidPipelineResult>>;
+export type CancelPipelineFn = (operationId: string) => boolean;
 export type CancelAndroidPipelineFn = (operationId: string) => boolean;

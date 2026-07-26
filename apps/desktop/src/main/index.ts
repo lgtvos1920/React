@@ -7,11 +7,12 @@ import fs from 'fs'
 // Authoritative integration of real migration engine and android runner
 import { scanProject, convertProject } from '@react-native-migration/core'
 import { 
-  runAndroidPipeline, 
-  cancelAndroidPipeline, 
+  runPipeline, 
+  cancelPipeline, 
   checkEnvironment, 
   listAvds, 
-  StageProgress 
+  StageProgress,
+  RunPipelineOptions 
 } from '@react-native-migration/android'
 
 function createWindow(): void {
@@ -200,7 +201,7 @@ app.whenReady().then(() => {
         cancelled = true
       }
       try {
-        if (cancelAndroidPipeline(operationId)) cancelled = true
+        if (cancelPipeline(operationId)) cancelled = true
       } catch (e) {
         // Ignore if not an android operation
       }
@@ -238,7 +239,7 @@ app.whenReady().then(() => {
     return listAvds()
   })
 
-  ipcMain.handle('android:runPipeline', async (event, operationId: string, avdName = 'Pixel9_API35', projectPath = 'C:/Users/ASUS/React/fixtures/react-native-template', javaHome = 'C:/Program Files/Microsoft/jdk-17.0.19.10-hotspot', packageName = 'com.reactnativetemplate', activityName = '.MainActivity', headless = false) => {
+  const runPipelineHandler = async (event: any, operationId: string, avdName = 'Pixel9_API35', projectPath = 'C:/Users/ASUS/React/fixtures/react-native-template', javaHome = 'C:/Program Files/Microsoft/jdk-17.0.19.10-hotspot', packageName = 'com.reactnativetemplate', activityName = '.MainActivity', headless = false) => {
     try {
       if (!is.dev && process.env.MOCK_MODE === '1') {
         return { success: false, error: 'Mock fallback behavior rejected in production environments.' }
@@ -257,17 +258,19 @@ app.whenReady().then(() => {
         }
       }
 
-      const res = await runAndroidPipeline(
-        avdName,
+      const options: RunPipelineOptions = {
         projectPath,
+        avdName,
         javaHome,
         packageName,
         activityName,
-        onProgress,
-        ac.signal,
         headless,
-        operationId
-      )
+        operationId,
+        onProgress,
+        signal: ac.signal
+      }
+
+      const res = await runPipeline(options)
 
       activeOperationIds.delete(operationId)
       activeAbortControllers.delete(operationId)
@@ -277,7 +280,10 @@ app.whenReady().then(() => {
       activeAbortControllers.delete(operationId)
       return { success: false, error: sanitizeError(err) }
     }
-  })
+  };
+
+  ipcMain.handle('android:runPipeline', runPipelineHandler)
+  ipcMain.handle('migration:runPipeline', runPipelineHandler)
 
   createWindow()
 

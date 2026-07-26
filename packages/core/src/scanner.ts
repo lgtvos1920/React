@@ -14,6 +14,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
     malformedFiles: [] as string[],
     browserApisFound: [] as { file: string; api: string }[],
     symlinkBoundariesCrossed: false,
+    score: 100,
     transparentScore: 100
   };
 
@@ -93,6 +94,7 @@ export function scanProject(projectDir: string): CommandResult<ProjectReport> {
 
   const penalty = (result.browserApisFound.length * 5) + (result.malformedFiles.length * 10);
   result.transparentScore = Math.max(0, 100 - penalty);
+  result.score = result.transparentScore;
 
   return { success: true, data: result, operationId: 'scan' };
 }

@@ -35,10 +35,25 @@ export interface ProjectReport {
         api: string;
     }[];
     symlinkBoundariesCrossed?: boolean;
+    /** Optional analytics field: raw unweighted readiness score before heuristics */
     transparentScore?: number;
+    /** Canonical readiness score (0-100) indicating migration feasibility */
     score?: number;
     files?: FileFinding[];
     logs?: string[];
     conversion?: ConversionResult;
     buildResult?: CommandResult;
 }
+export interface StageProgress {
+    stage: string;
+    status: 'running' | 'done' | 'error';
+    logs?: string;
+}
+export interface AndroidPipelineResult {
+    serial: string;
+    apkPath: string;
+}
+export type CheckEnvironmentFn = () => CommandResult<string>;
+export type ListAvdsFn = (signal?: AbortSignal) => Promise<CommandResult<string[]>>;
+export type RunAndroidPipelineFn = (avdName: string, projectPath: string, javaHome: string, packageName: string, activityName: string, onProgress?: (progress: StageProgress) => void, signal?: AbortSignal, headless?: boolean, operationId?: string) => Promise<CommandResult<AndroidPipelineResult>>;
+export type CancelAndroidPipelineFn = (operationId: string) => boolean;

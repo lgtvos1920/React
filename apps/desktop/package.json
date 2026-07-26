@@ -6,6 +6,7 @@
   "author": "example.com",
   "homepage": "https://electron-vite.org",
   "scripts": {
+    "test": "node --test tests/ipc.test.cjs",
     "format": "prettier --write .",
     "lint": "eslint --cache .",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
@@ -23,7 +24,9 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "@react-native-migration/contracts": "*"
+    "@react-native-migration/android": "*",
+    "@react-native-migration/contracts": "*",
+    "@react-native-migration/core": "*"
   },
   "devDependencies": {
     "@babel/core": "^8.0.1",

@@ -5,3 +5,5 @@ build/
 *.log
 .vscode/
 fixtures/out/
+fixtures/converted-output/
+out/

@@ -45,8 +45,10 @@ export interface ProjectReport {
   malformedFiles?: string[];
   browserApisFound?: { file: string; api: string }[];
   symlinkBoundariesCrossed?: boolean;
+  /** Optional analytics field: raw unweighted readiness score before heuristics */
   transparentScore?: number;
 
+  /** Canonical readiness score (0-100) indicating migration feasibility */
   score?: number;
   files?: FileFinding[];
   logs?: string[];
@@ -76,6 +78,8 @@ export type RunAndroidPipelineFn = (
   activityName: string,
   onProgress?: (progress: StageProgress) => void,
   signal?: AbortSignal,
-  headless?: boolean
+  headless?: boolean,
+  operationId?: string
 ) => Promise<CommandResult<AndroidPipelineResult>>;
-export type CancelAndroidPipelineFn = () => void;
+export type CancelAndroidPipelineFn = (operationId: string) => boolean;
+

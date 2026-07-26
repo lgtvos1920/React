@@ -9,7 +9,7 @@ describe('Scanner', () => {
     fs.mkdirSync(testDir, { recursive: true });
     fs.writeFileSync(path.join(testDir, 'index.tsx'), 'import React from "react";\nconsole.log(window.location);');
     fs.writeFileSync(path.join(testDir, 'malformed.js'), 'function () {');
-    
+
     fs.mkdirSync(path.join(testDir, 'node_modules'), { recursive: true });
     fs.writeFileSync(path.join(testDir, 'node_modules', 'ignored.js'), 'console.log("ignored");');
   });

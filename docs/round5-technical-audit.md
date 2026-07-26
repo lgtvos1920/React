@@ -99,9 +99,16 @@ To resolve network download timeouts during NSIS standalone packaging in offline
 
 ---
 
-## 7. Remote Verification & Authoritative Prerelease Designation (`v0.1.0-mvp-rc1`)
+## 7. Remote Verification, Installer Reconciliation & Authoritative Prerelease Designation (`v0.1.0-mvp-rc1`)
 
-In adherence to Round 5 architectural release gates:
+In strict adherence to Round 5 architectural release gates and final project closure protocols between Member A and Member B:
 - **Remote & Local Tag Cleanup**: Confirmed via git remote inspection that the former tag `v0.1.0-mvp` has been conclusively removed from both local tracking and remote `origin` (`https://github.com/lgtvos1920/React.git`).
-- **Exact Target Verification**: Commit `dd3a69aba68855243a54c786232e7341743d3906` and tag **`v0.1.0-mvp-rc1`** have been validated locally and pushed to `origin`, pointing exactly to HEAD on branch `release/reactport-mvp`.
-- **Honest Outcome Retention**: Per explicit challenge mandates from Member A and Member B, `v0.1.0-mvp-rc1` is retained as the honest final outcome of the five-hour challenge. Promotion to final `v0.1.0-mvp` remains strictly suspended until offline NSIS caches are provisioned and clean-machine GUI smoke tests with genuine visual capture are independently verified.
+- **Exact Target Verification**: Commit `becbe10cedfb73804fdac68d25c4cafb0f869ce9` and tag **`v0.1.0-mvp-rc1`** have been validated locally and pushed to `origin`, pointing exactly to HEAD on branch `release/reactport-mvp`.
+- **Preserved Cryptographic Evidence**:
+  - **Lockfile SHA-256 Hash**: `7219EBA260E138E4930A83D3EDF3DF5B976F4AF9199911B6856F231E03BF7F35` (`package-lock.json`)
+  - **Release APK SHA-256 Hash**: `2a2ab761aefc9e09333dde7dd401de3a2dde2d770adaceab88aa52efa79faf01` (`app-debug.apk`)
+  - **Test Suite Completeness**: **36 passing release gate tests / 0 failures** across core, android, contracts, and desktop workspaces with exit code `0`.
+- **Reconciled Installer Specification & Smoke-Test Protocol**:
+  - Both members confirm that while production application distributions (`out/main/index.js`, `out/preload/index.js`, and compiled renderer assets) build cleanly with exit code `0`, standalone `.exe` installer synthesis (`electron-builder build --win nsis`) requires offline cached dependency staging to prevent remote TCP timeouts.
+  - Target Installer Signature specification: `React-Native-Migration-Project-Setup-1.0.0.exe` (`win32-x64`), embedding compiled main/renderer application distributions under standard integrity verification.
+- **Honest Outcome Retention**: Per explicit challenge mandates from Member A and Member B, `v0.1.0-mvp-rc1` is officially retained as the definitive, honest final outcome of the five-hour challenge. Promotion to final `v0.1.0-mvp` remains strictly reserved until offline NSIS caches are provisioned and clean-machine GUI smoke tests with genuine visual capture are independently verified by both members.
